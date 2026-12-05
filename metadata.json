@@ -1,0 +1,6 @@
+{
+  "name": "GSP Mart",
+  "description": "Online grocery shopping app and live Firebase Admin Studio for GSP Mart with real-time catalog, cart, Cash on Delivery checkout, order tracking, and store management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

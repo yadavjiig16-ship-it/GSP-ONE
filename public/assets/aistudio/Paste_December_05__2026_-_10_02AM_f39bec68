@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GSP MART — Online Firebase & Admin Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --primary: #f59e0b; --secondary: #0f172a; }
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .bg-primary { background-color: var(--primary); }
+    .text-primary { color: var(--primary); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20">
+
+  <!-- TOP HEADER -->
+  <header class="bg-slate-900 text-white px-4 py-3 sticky top-0 z-50 shadow-md space-y-3">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div id="header-logo-icon" class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center font-bold text-slate-950 text-xl shadow overflow-hidden">🛒</div>
+        <div>
+          <div class="font-extrabold tracking-tight text-base"><span id="header-brand-name">GSP MART</span></div>
+          <div class="text-[10px] text-amber-400 font-medium">OWNED BY GAURAJ KUMAR • FIREBASE LIVE</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="switchTab('cart')" class="relative p-2 rounded-xl bg-slate-800 hover:bg-slate-700 transition">
+          🛒 <span id="cart-badge" class="absolute -top-1 -right-1 w-4 h-4 bg-primary text-slate-950 rounded-full text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- DELIVERY ADDRESS BAR -->
+    <div onclick="openAddressModal()" class="bg-slate-800 hover:bg-slate-700 cursor-pointer px-3.5 py-2.5 rounded-xl border border-slate-700 flex items-center justify-between transition">
+      <div class="space-y-0.5 overflow-hidden">
+        <div class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">📍 Delivery Address & Mobile (Tap to Fill)</div>
+        <div id="header-address-display" class="text-xs text-white font-semibold truncate">Tap here to enter Name, Mobile, Address & Pin Code</div>
+      </div>
+      <span class="text-xs bg-primary text-slate-950 font-extrabold px-2.5 py-1 rounded-lg shrink-0 ml-2">Edit</span>
+    </div>
+
+    <!-- SEARCH BAR (TYPE 3018 OR 4015 TO REVEAL ADMIN BUTTON) -->
+    <div class="relative">
+      <input type="text" id="search-input" oninput="handleSearchInput(this.value)" placeholder="Search products..."
+        class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-800 text-white placeholder-slate-400 text-xs focus:outline-none border border-slate-700" />
+      <span class="absolute left-3 top-3 text-slate-400 text-xs">🔍</span>
+    </div>
+
+    <!-- SECRET ADMIN SECURITY TRIGGER -->
+    <div id="secret-admin-box" class="hidden pt-1">
+      <button onclick="openOwnerLoginModal()" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg animate-pulse">
+        <span>🛡️ Admin Security Panel Unlocked — Click to Enter ID & Password</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-4xl w-full mx-auto p-4 space-y-5">
+
+    <!-- TAB 1: HOME -->
+    <div id="tab-content-home" class="space-y-5">
+      <div class="rounded-2xl p-5 text-slate-950 shadow-lg bg-primary space-y-1.5">
+        <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-900 text-white">GSP MART SPECIAL</span>
+        <h2 id="banner-title" class="text-lg font-black leading-tight">Fresh Groceries & Daily Needs</h2>
+        <p class="text-xs font-semibold opacity-85">Fast Home Delivery • Cash on Delivery Available</p>
+      </div>
+
+      <!-- Categories -->
+      <div class="space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="font-bold text-sm text-slate-900">Grocery Categories</h3>
+          <span class="text-xs text-amber-600 font-bold cursor-pointer" onclick="switchTab('categories')">View All ›</span>
+        </div>
+        <div id="home-categories-grid" class="grid grid-cols-4 gap-3 text-center"></div>
+      </div>
+
+      <!-- Products Grid -->
+      <div class="space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 id="products-section-title" class="font-bold text-sm text-slate-900">All Store Products</h3>
+          <button id="clear-cat-filter" onclick="selectedCategoryFilter = 'All'; renderApp();" class="hidden text-xs text-red-600 font-bold underline">Show All</button>
+        </div>
+        <div id="home-products-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: CATEGORIES -->
+    <div id="tab-content-categories" class="hidden space-y-4">
+      <h2 class="font-bold text-base text-slate-900">All Store Categories</h2>
+      <div id="full-categories-list" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+    </div>
+
+    <!-- TAB 3: CART & CHECKOUT -->
+    <div id="tab-content-cart" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+          <h2 class="font-bold text-base text-slate-900">My Shopping Cart</h2>
+          <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">COD Available</span>
+        </div>
+
+        <div id="cart-items-list" class="space-y-3"></div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-slate-800">🚚 Delivery Details:</span>
+            <button onclick="openAddressModal()" class="text-amber-600 font-bold underline">Change</button>
+          </div>
+          <div id="cart-address-summary" class="text-slate-600 leading-relaxed">No address filled yet. Click "Change".</div>
+        </div>
+
+        <div class="border-t border-slate-100 pt-3 space-y-1.5 text-xs">
+          <div class="flex justify-between text-slate-600"><span>Items Total</span><span id="bill-subtotal">₹0</span></div>
+          <div class="flex justify-between text-slate-600"><span>Delivery Charge</span><span id="bill-delivery-fee" class="font-bold text-slate-900">₹0</span></div>
+          <div class="flex justify-between font-bold text-sm text-slate-900 pt-2 border-t border-slate-100">
+            <span>Total Payable</span><span id="bill-total" class="font-black text-base text-amber-600">₹0</span>
+          </div>
+        </div>
+
+        <div id="order-feedback-banner" class="hidden p-3 rounded-xl text-xs font-bold text-center"></div>
+
+        <button onclick="placeCustomerOrder()" class="w-full py-3.5 rounded-xl bg-primary hover:opacity-95 text-slate-950 font-black text-sm shadow transition">
+          Confirm & Place Order (Firebase Live)
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 4: ACCOUNT -->
+    <div id="tab-content-account" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="w-11 h-11 rounded-full bg-slate-900 text-amber-400 flex items-center justify-center font-bold text-sm">GK</div>
+          <div>
+            <div class="font-bold text-sm text-slate-900">GSP MART Official</div>
+            <div class="text-xs text-slate-500">Project ID: gsp-mart-93b76</div>
+          </div>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div onclick="openAddressModal()" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between cursor-pointer">
+            <span class="font-semibold text-slate-800">📍 My Delivery Address & Mobile Number</span>
+            <span class="text-amber-600 font-bold">Edit ›</span>
+          </div>
+          <div onclick="alert('24x7 Customer Support: Call or WhatsApp +91 9234471293')" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between cursor-pointer">
+            <span class="font-semibold text-slate-800">💬 24x7 Customer Support</span>
+            <span class="text-amber-600 font-bold">Chat ›</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-6 py-2.5 flex justify-between items-center z-40 shadow-lg text-xs font-semibold text-slate-500">
+    <button onclick="switchTab('home')" id="nav-btn-home" class="flex flex-col items-center gap-1 text-amber-600"><span class="text-lg">🏠</span><span>Home</span></button>
+    <button onclick="switchTab('categories')" id="nav-btn-categories" class="flex flex-col items-center gap-1 hover:text-amber-600"><span class="text-lg">🗂️</span><span>Categories</span></button>
+    <button onclick="switchTab('cart')" id="nav-btn-cart" class="flex flex-col items-center gap-1 hover:text-amber-600"><span class="text-lg">🛒</span><span>Cart</span></button>
+    <button onclick="switchTab('account')" id="nav-btn-account" class="flex flex-col items-center gap-1 hover:text-amber-600"><span class="text-lg">👤</span><span>Account</span></button>
+  </nav>
+
+  <!-- ADDRESS MODAL -->
+  <div id="address-modal" class="hidden fixed inset-0 bg-slate-950/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl border border-slate-200">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+        <h3 class="font-bold text-base text-slate-900">📍 Delivery Details (5 Fields)</h3>
+        <button onclick="closeAddressModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <form onsubmit="saveCustomerAddress(event)" class="space-y-3 text-xs">
+        <div><label class="block font-bold text-slate-700 mb-1">1. Full Name *</label><input type="text" id="cust-name" required class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="block font-bold text-slate-700 mb-1">2. Mobile Number (10 Digits) *</label><input type="tel" id="cust-phone" required pattern="[0-9]{10}" maxlength="10" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div><label class="block font-bold text-slate-700 mb-1">3. House No / Mohalla / Village *</label><input type="text" id="cust-house" required class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block font-bold text-slate-700 mb-1">4. City *</label><input type="text" id="cust-city" required class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          <div><label class="block font-bold text-slate-700 mb-1">5. Pin Code *</label><input type="text" id="cust-pincode" required pattern="[0-9]{6}" maxlength="6" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-primary text-slate-950 font-black text-xs shadow mt-2">Save Delivery Details</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN LOGIN MODAL -->
+  <div id="owner-login-modal" class="hidden fixed inset-0 bg-slate-950/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-2xl border border-slate-200">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">🔐 Firebase Admin Login</h3>
+          <p class="text-[10px] text-amber-600 font-bold">Owner: GAURAJ KUMAR</p>
+        </div>
+        <button onclick="closeOwnerLoginModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <form onsubmit="handleOwnerAuth(event)" autocomplete="off" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Admin Mobile ID</label>
+          <input type="tel" id="owner-login-phone" required placeholder="Enter Admin Mobile Number" autocomplete="off" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Admin Security Password</label>
+          <div class="relative">
+            <input type="password" id="owner-login-pass" required placeholder="Enter Private Password" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-300 pr-12" />
+            <button type="button" onclick="togglePassView()" class="absolute right-3 top-2 text-[11px] font-bold text-slate-500">Show</button>
+          </div>
+        </div>
+        <div id="login-err-msg" class="hidden text-xs text-red-600 font-semibold bg-red-50 p-2 rounded-lg"></div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold shadow">Verify & Open Live Studio</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN CONTROL STUDIO -->
+  <div id="owner-dashboard-modal" class="hidden fixed inset-0 bg-slate-950/85 z-50 flex flex-col p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white max-w-4xl w-full mx-auto rounded-2xl shadow-2xl p-5 space-y-5 my-auto text-xs">
+      <div class="flex justify-between items-center border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="font-black text-base text-slate-900">👑 GSP MART — Firebase Live Cloud Studio</h2>
+          <p class="text-[11px] text-emerald-700 font-semibold">Connected to: gsp-mart-93b76 • Real-time Sync Active</p>
+        </div>
+        <button onclick="closeOwnerStudio()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white font-bold">Done & Close</button>
+      </div>
+
+      <!-- KPI CARDS -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
+          <div class="text-[10px] font-bold text-amber-800 uppercase">Total Orders</div>
+          <div id="kpi-total" class="text-lg font-black text-amber-950">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
+          <div class="text-[10px] font-bold text-emerald-800 uppercase">Delivered Orders</div>
+          <div id="kpi-delivered" class="text-lg font-black text-emerald-950">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 space-y-1">
+          <div class="text-[10px] font-bold text-blue-800 uppercase">Open / Pending</div>
+          <div id="kpi-pending" class="text-lg font-black text-blue-950">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-red-50 border border-red-200 space-y-1">
+          <div class="text-[10px] font-bold text-red-800 uppercase">Cancelled / Returned</div>
+          <div id="kpi-cancelled" class="text-lg font-black text-red-950">0</div>
+        </div>
+      </div>
+
+      <!-- ORDERS LIST & FILTERS -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <h3 class="font-bold text-slate-900 text-sm">📦 Live Firebase Customer Orders & CSV Export</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input type="text" id="order-search-box" oninput="renderOwnerOrders()" placeholder="Search Order ID, Name or Mobile..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          <select id="order-status-filter" onchange="renderOwnerOrders()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+            <option value="ALL">All Statuses</option>
+            <option value="Pending">Pending / To Confirm</option>
+            <option value="Packed">Ready to Pack / Packed</option>
+            <option value="Shipped">Shipped / In Transit</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled / Returned</option>
+          </select>
+          <button onclick="exportOrdersCSV()" class="py-2 rounded-lg bg-emerald-600 text-white font-bold shadow-sm">📥 Export Orders (CSV)</button>
+        </div>
+
+        <div id="owner-orders-table-list" class="space-y-2.5 max-h-60 overflow-y-auto">
+          <div class="text-slate-400 text-center py-4">Loading orders from Firebase...</div>
+        </div>
+      </div>
+
+      <!-- STORE SETTINGS -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <h3 class="font-bold text-slate-900 text-sm">🎨 Store Settings & Custom Delivery Fee</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold mb-1">Brand Name</label>
+            <input type="text" id="studio-brand" value="GSP MART" oninput="storeConfig.brandName = this.value; renderApp();" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Theme Color</label>
+            <input type="color" id="studio-color" value="#f59e0b" oninput="document.documentElement.style.setProperty('--primary', this.value);" class="w-full h-9 rounded-lg border border-slate-300 cursor-pointer" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Delivery Charge (₹)</label>
+            <input type="number" id="studio-delivery-fee" value="30" oninput="storeConfig.deliveryFee = Number(this.value); renderApp();" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-bold" />
+          </div>
+        </div>
+      </div>
+
+      <!-- ADD PRODUCT -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <h3 class="font-bold text-slate-900 text-sm">➕ Add Product (Auto-Compress Photo & Live Firebase)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input type="text" id="new-prod-name" placeholder="Product Name" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          <select id="new-prod-cat" class="px-3 py-2 rounded-lg border border-slate-300 bg-white"></select>
+          <input type="number" id="new-prod-price" placeholder="Price (₹)" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          <input type="number" id="new-prod-disc" placeholder="Discount % (e.g. 15)" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Select Product Photo from Gallery (Auto-Resized):</label>
+          <input type="file" id="new-prod-file" accept="image/*" class="w-full text-xs bg-white p-1.5 rounded-lg border border-slate-300" />
+        </div>
+        <button onclick="ownerAddProduct()" class="w-full py-2.5 rounded-lg bg-amber-500 text-slate-950 font-black">+ Add Product to Firebase</button>
+      </div>
+
+      <!-- CATEGORY MANAGER -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <h3 class="font-bold text-slate-900 text-sm">🗂️ Manage Categories</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input type="text" id="new-cat-name" placeholder="Category Name" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+          <input type="text" id="new-cat-emoji" placeholder="Emoji (e.g. 🥭)" class="px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Category Photo (Optional, Auto-Resized):</label>
+          <input type="file" id="new-cat-file" accept="image/*" class="w-full text-xs bg-white p-1.5 rounded-lg border border-slate-300" />
+        </div>
+        <button onclick="ownerAddCategory()" class="w-full py-2.5 rounded-lg bg-slate-900 text-white font-bold">+ Add Category to Firebase</button>
+        <div id="owner-categories-list" class="space-y-2 pt-2 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <!-- MANAGE PRODUCTS -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+        <h3 class="font-bold text-slate-900 text-sm">📋 Manage Products (Firebase Live)</h3>
+        <div id="owner-products-list" class="space-y-2 max-h-40 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDe2mWTQYAlKxEEcSIScZFe09lAj8O2qZc",
+      projectId: "gsp-mart-93b76",
+      storageBucket: "gsp-mart-93b76.firebasestorage.app"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let storeConfig = { brandName: "GSP MART", logoIcon: "🛒", deliveryFee: 30 };
+    let categories = [];
+    let products = [];
+    let cart = [];
+    let customerDetails = null;
+    let receivedOrders = [];
+    let selectedCategoryFilter = 'All';
+
+    function fetchFirebaseData() {
+      db.collection("categories").onSnapshot((snapshot) => {
+        categories = [];
+        snapshot.forEach((doc) => {
+          categories.push({ id: doc.id, ...doc.data() });
+        });
+        if(categories.length === 0) {
+          categories = [
+            { id: 'c1', name: 'Rice & Atta', icon: '🌾', img: '' },
+            { id: 'c2', name: 'Dal & Pulses', icon: '🫘', img: '' },
+            { id: 'c3', name: 'Dairy & Ghee', icon: '🥛', img: '' },
+            { id: 'c4', name: 'Snacks & Sweets', icon: '🍪', img: '' }
+          ];
+        }
+        renderApp();
+      });
+
+      db.collection("products").onSnapshot((snapshot) => {
+        products = [];
+        snapshot.forEach((doc) => {
+          products.push({ id: doc.id, ...doc.data() });
+        });
+        if(products.length === 0) {
+          products = [
+            { id: 'p1', name: 'Aashirvaad Shudh Chakki Atta (10kg)', category: 'Rice & Atta', price: 465, discount: 15, img: '' },
+            { id: 'p2', name: 'Amul Pure Cow Desi Ghee (1L)', category: 'Dairy & Ghee', price: 615, discount: 10, img: '' }
+          ];
+        }
+        renderApp();
+      });
+
+      db.collection("orders").orderBy("timestamp", "desc").onSnapshot((snapshot) => {
+        receivedOrders = [];
+        snapshot.forEach((doc) => {
+          receivedOrders.push({ id: doc.id, ...doc.data() });
+        });
+        renderOwnerLists();
+      });
+    }
+
+    // HELPER: AUTO RESIZE AND COMPRESS IMAGE TO FIT FIREBASE LIMIT (< 200KB)
+    function compressImageFile(fileInput, callback) {
+      if (fileInput.files && fileInput.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onload = function() {
+            const canvas = document.createElement('canvas');
+            const MAX_WIDTH = 600;
+            const MAX_HEIGHT = 600;
+            let width = img.width;
+            let height = img.height;
+
+            if (width > height) {
+              if (width > MAX_WIDTH) {
+                height *= MAX_WIDTH / width;
+                width = MAX_WIDTH;
+              }
+            } else {
+              if (height > MAX_HEIGHT) {
+                width *= MAX_HEIGHT / height;
+                height = MAX_HEIGHT;
+              }
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            
+            // Compress image to JPEG quality 0.65
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+            callback(compressedDataUrl);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(fileInput.files[0]);
+      } else {
+        callback('');
+      }
+    }
+
+    function handleSearchInput(val) {
+      const cleanVal = val.trim();
+      const secretBox = document.getElementById('secret-admin-box');
+      if (cleanVal === '3018' || cleanVal === '4015') {
+        secretBox.classList.remove('hidden');
+      } else {
+        secretBox.classList.add('hidden');
+        filterProducts(cleanVal);
+      }
+    }
+
+    function switchTab(tabName) {
+      ['home', 'categories', 'cart', 'account'].forEach(t => {
+        document.getElementById(`tab-content-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-btn-${t}`);
+        if (btn) { btn.classList.remove('text-amber-600'); btn.classList.add('text-slate-500'); }
+      });
+      document.getElementById(`tab-content-${tabName}`).classList.remove('hidden');
+      const active = document.getElementById(`nav-btn-${tabName}`);
+      if (active) { active.classList.remove('text-slate-500'); active.classList.add('text-amber-600'); }
+      window.scrollTo(0, 0);
+    }
+
+    function filterByCategory(catName) {
+      selectedCategoryFilter = catName;
+      switchTab('home');
+      renderApp();
+    }
+
+    function renderApp() {
+      document.getElementById('header-brand-name').textContent = storeConfig.brandName;
+
+      document.getElementById('home-categories-grid').innerHTML = categories.map(c => `
+        <div onclick="filterByCategory('${c.name}')" class="p-3 rounded-2xl bg-white border border-slate-200 flex flex-col items-center justify-center gap-1.5 shadow-sm cursor-pointer hover:border-amber-500">
+          ${c.img ? `<img src="${c.img}" class="w-10 h-10 rounded-xl object-cover aspect-square" />` : `<span class="text-2xl">${c.icon || '🛍️'}</span>`}
+          <span class="text-[11px] font-bold text-slate-800 truncate w-full">${c.name}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('full-categories-list').innerHTML = categories.map(c => `
+        <div onclick="filterByCategory('${c.name}')" class="p-4 rounded-2xl bg-white border border-slate-200 flex items-center gap-3 shadow-sm cursor-pointer hover:border-amber-500">
+          ${c.img ? `<img src="${c.img}" class="w-12 h-12 rounded-xl object-cover aspect-square" />` : `<span class="text-3xl">${c.icon || '🛍️'}</span>`}
+          <div class="font-bold text-xs text-slate-900">${c.name}</div>
+        </div>
+      `).join('');
+
+      const visibleProducts = selectedCategoryFilter === 'All'
+        ? products
+        : products.filter(p => p.category === selectedCategoryFilter);
+
+      document.getElementById('products-section-title').textContent = selectedCategoryFilter === 'All'
+        ? 'All Store Products'
+        : `Category: ${selectedCategoryFilter}`;
+
+      const clearBtn = document.getElementById('clear-cat-filter');
+      if (selectedCategoryFilter === 'All') clearBtn.classList.add('hidden');
+      else clearBtn.classList.remove('hidden');
+
+      document.getElementById('home-products-grid').innerHTML = visibleProducts.map(p => {
+        const finalPrice = p.discount ? Math.round(p.price - (p.price * p.discount / 100)) : p.price;
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-3">
+            <div>
+              <div class="w-full aspect-square bg-slate-100 rounded-xl overflow-hidden mb-2 relative flex items-center justify-center">
+                ${p.img ? `<img src="${p.img}" class="w-full h-full object-cover" />` : '<span class="text-4xl">🛒</span>'}
+                ${p.discount ? `<span class="absolute top-2 left-2 px-2 py-0.5 bg-red-600 text-white text-[10px] font-black rounded-md shadow">${p.discount}% OFF</span>` : ''}
+              </div>
+              <div class="text-[10px] font-bold text-amber-600 uppercase">${p.category || 'Grocery'}</div>
+              <div class="font-bold text-xs text-slate-900 mt-0.5">${p.name}</div>
+              <div class="mt-1.5">
+                <span class="font-black text-base text-slate-900">₹${finalPrice}</span>
+                ${p.discount ? `<span class="text-xs text-slate-400 line-through ml-1.5">₹${p.price}</span>` : ''}
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+              <button onclick="addToCart('${p.id}')" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-extrabold text-[11px] border border-slate-300">
+                Add to Cart
+              </button>
+              <button onclick="buyNow('${p.id}')" class="py-2 px-2 rounded-xl bg-primary hover:opacity-95 text-slate-950 font-black text-[11px] shadow-sm">
+                ⚡ Buy Now
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cart-items-list').innerHTML = cart.length === 0
+        ? '<div class="text-xs text-slate-400 text-center py-4">Your cart is empty</div>'
+        : cart.map((i, idx) => {
+          const itemPrice = i.discount ? Math.round(i.price - (i.price * i.discount / 100)) : i.price;
+          return `
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <div>
+                <div class="font-bold text-slate-900">${i.name}</div>
+                <div class="text-[11px] text-slate-500">₹${itemPrice} × ${i.qty} = <strong>₹${itemPrice * i.qty}</strong></div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="changeQty(${idx}, -1)" class="w-6 h-6 rounded bg-slate-200 font-bold">-</button>
+                <span class="font-bold">${i.qty}</span>
+                <button onclick="changeQty(${idx}, 1)" class="w-6 h-6 rounded bg-slate-200 font-bold">+</button>
+                <button onclick="cart.splice(${idx}, 1); renderApp();" class="text-red-600 font-bold px-2 py-1 rounded bg-red-50 ml-1">Remove</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      const subtotal = cart.reduce((acc, i) => {
+        const itemPrice = i.discount ? Math.round(i.price - (i.price * i.discount / 100)) : i.price;
+        return acc + (itemPrice * i.qty);
+      }, 0);
+      const deliveryFee = cart.length > 0 ? storeConfig.deliveryFee : 0;
+      const total = subtotal + deliveryFee;
+
+      document.getElementById('bill-subtotal').textContent = `₹${subtotal}`;
+      document.getElementById('bill-delivery-fee').textContent = `₹${deliveryFee}`;
+      document.getElementById('bill-total').textContent = `₹${total}`;
+      document.getElementById('cart-badge').textContent = cart.reduce((acc, i) => acc + i.qty, 0);
+
+      if (customerDetails) {
+        document.getElementById('header-address-display').textContent =
+          `${customerDetails.name} (${customerDetails.phone}) • ${customerDetails.house}, ${customerDetails.city} - ${customerDetails.pincode}`;
+        document.getElementById('cart-address-summary').innerHTML =
+          `<strong>${customerDetails.name}</strong> | Mobile: <strong>${customerDetails.phone}</strong><br>${customerDetails.house}, ${customerDetails.city} - <strong>${customerDetails.pincode}</strong>`;
+      }
+
+      renderOwnerLists();
+    }
+
+    function changeQty(idx, delta) {
+      if (cart[idx]) {
+        cart[idx].qty += delta;
+        if (cart[idx].qty <= 0) cart.splice(idx, 1);
+        renderApp();
+      }
+    }
+
+    function renderOwnerLists() {
+      const totalOrders = receivedOrders.length;
+      const deliveredCount = receivedOrders.filter(o => o.status === 'Delivered').length;
+      const pendingCount = receivedOrders.filter(o => o.status === 'Pending' || o.status === 'Packed' || o.status === 'Shipped').length;
+      const cancelledCount = receivedOrders.filter(o => o.status === 'Cancelled').length;
+
+      document.getElementById('kpi-total').textContent = totalOrders;
+      document.getElementById('kpi-delivered').textContent = deliveredCount;
+      document.getElementById('kpi-pending').textContent = pendingCount;
+      document.getElementById('kpi-cancelled').textContent = cancelledCount;
+
+      const catSelect = document.getElementById('new-prod-cat');
+      if (catSelect) {
+        catSelect.innerHTML = `<option value="General">Select Category</option>` +
+          categories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+      }
+
+      const catList = document.getElementById('owner-categories-list');
+      if (catList) {
+        catList.innerHTML = categories.map((c) => `
+          <div class="flex justify-between items-center p-2.5 bg-white rounded-lg border border-slate-200">
+            <div class="flex items-center gap-2">
+              ${c.img ? `<img src="${c.img}" class="w-8 h-8 rounded object-cover aspect-square" />` : `<span>${c.icon || '🛍️'}</span>`}
+              <span class="font-bold text-slate-800">${c.name}</span>
+            </div>
+            <button onclick="deleteCategory('${c.id}')" class="px-2.5 py-1 bg-red-100 text-red-700 font-bold rounded text-xs">Delete</button>
+          </div>
+        `).join('');
+      }
+
+      const prodList = document.getElementById('owner-products-list');
+      if (prodList) {
+        prodList.innerHTML = products.map((p) => `
+          <div class="flex flex-wrap justify-between items-center gap-2 p-2.5 bg-white rounded-lg border border-slate-200">
+            <span class="font-semibold flex-1 text-xs">${p.name}</span>
+            <div class="flex items-center gap-1.5 text-xs">
+              <span>₹</span>
+              <input type="number" value="${p.price}" onchange="updateProductPrice('${p.id}', this.value)" class="w-14 px-1.5 py-1 border border-slate-300 rounded font-bold" />
+              <button onclick="deleteProduct('${p.id}')" class="px-2 py-1 bg-red-100 text-red-700 font-bold rounded">Delete</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      renderOwnerOrders();
+    }
+
+    function renderOwnerOrders() {
+      const searchBox = document.getElementById('order-search-box');
+      const statusFilter = document.getElementById('order-status-filter');
+      const container = document.getElementById('owner-orders-table-list');
+      if (!container) return;
+
+      const query = searchBox ? searchBox.value.toLowerCase() : '';
+      const filterVal = statusFilter ? statusFilter.value : 'ALL';
+
+      const filtered = receivedOrders.filter(o => {
+        const matchesSearch = String(o.id).includes(query) || o.customer.name.toLowerCase().includes(query) || o.customer.phone.includes(query);
+        const matchesStatus = filterVal === 'ALL' || o.status === filterVal;
+        return matchesSearch && matchesStatus;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-slate-400 text-center py-4 text-xs">No matching orders found in Firebase.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(o => `
+        <div class="p-3 bg-white rounded-xl border border-slate-200 space-y-2 shadow-sm text-xs">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-1.5">
+            <div>
+              <span class="font-black text-slate-900">Order #${o.id}</span>
+              <span class="text-[10px] text-slate-400 ml-2">${o.date || 'Today'}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <select onchange="updateOrderStatus('${o.id}', this.value)" class="px-2 py-1 rounded bg-slate-100 border border-slate-300 font-bold text-[11px]">
+                <option value="Pending" ${o.status==='Pending'?'selected':''}>Pending</option>
+                <option value="Packed" ${o.status==='Packed'?'selected':''}>Packed</option>
+                <option value="Shipped" ${o.status==='Shipped'?'selected':''}>Shipped</option>
+                <option value="Delivered" ${o.status==='Delivered'?'selected':''}>Delivered</option>
+                <option value="Cancelled" ${o.status==='Cancelled'?'selected':''}>Cancelled</option>
+              </select>
+              <button onclick="deleteOrder('${o.id}')" class="px-2 py-1 bg-red-100 text-red-700 font-bold rounded">Delete</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-slate-700">
+            <div>Customer: <strong>${o.customer.name}</strong> (${o.customer.phone})</div>
+            <div>Total Amount: <strong class="text-amber-600">₹${o.total} (COD)</strong></div>
+            <div class="sm:col-span-2 text-slate-500">Address: ${o.customer.house}, ${o.customer.city} - ${o.customer.pincode}</div>
+            <div class="sm:col-span-2 text-[11px] bg-slate-50 p-1.5 rounded border border-slate-100">Items: ${o.items}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateOrderStatus(id, newStatus) {
+      db.collection("orders").doc(String(id)).update({ status: newStatus });
+    }
+
+    function deleteOrder(id) {
+      db.collection("orders").doc(String(id)).delete();
+    }
+
+    function deleteCategory(id) {
+      db.collection("categories").doc(id).delete();
+    }
+
+    function deleteProduct(id) {
+      db.collection("products").doc(id).delete();
+    }
+
+    function updateProductPrice(id, newPrice) {
+      db.collection("products").doc(id).update({ price: Number(newPrice) });
+    }
+
+    function exportOrdersCSV() {
+      let csv = "Order ID,Customer Name,Mobile,Address,City,PinCode,Items,Total,Status\n";
+      receivedOrders.forEach(o => {
+        csv += `${o.id},"${o.customer.name}",${o.customer.phone},"${o.customer.house}","${o.customer.city}",${o.customer.pincode},"${o.items}",${o.total},${o.status}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.setAttribute('href', url);
+      a.setAttribute('download', 'GSP_Mart_Firebase_Orders.csv');
+      a.click();
+    }
+
+    function addToCart(id) {
+      const prod = products.find(p => p.id === id);
+      const ex = cart.find(i => i.id === id);
+      if (ex) ex.qty++; else cart.push({ ...prod, qty: 1 });
+      renderApp();
+    }
+
+    function buyNow(id) {
+      const prod = products.find(p => p.id === id);
+      const ex = cart.find(i => i.id === id);
+      if (!ex) cart.push({ ...prod, qty: 1 });
+      renderApp();
+      switchTab('cart');
+      if (!customerDetails) openAddressModal();
+    }
+
+    function filterProducts(query) {
+      const q = query.toLowerCase();
+      const filtered = products.filter(p => p.name.toLowerCase().includes(q));
+      document.getElementById('home-products-grid').innerHTML = filtered.map(p => {
+        const finalPrice = p.discount ? Math.round(p.price - (p.price * p.discount / 100)) : p.price;
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-3">
+            <div>
+              <div class="w-full aspect-square bg-slate-100 rounded-xl overflow-hidden mb-2 relative flex items-center justify-center">
+                ${p.img ? `<img src="${p.img}" class="w-full h-full object-cover" />` : '<span class="text-4xl">🛒</span>'}
+              </div>
+              <div class="font-bold text-xs text-slate-900">${p.name}</div>
+              <div class="font-black text-sm mt-1">₹${finalPrice}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+              <button onclick="addToCart('${p.id}')" class="py-2 rounded-xl bg-slate-100 text-slate-900 font-bold text-[11px] border border-slate-300">Add to Cart</button>
+              <button onclick="buyNow('${p.id}')" class="py-2 rounded-xl bg-primary text-slate-950 font-black text-[11px]">⚡ Buy Now</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openAddressModal() { document.getElementById('address-modal').classList.remove('hidden'); }
+    function closeAddressModal() { document.getElementById('address-modal').classList.add('hidden'); }
+
+    function saveCustomerAddress(e) {
+      e.preventDefault();
+      customerDetails = {
+        name: document.getElementById('cust-name').value.trim(),
+        phone: document.getElementById('cust-phone').value.trim(),
+        house: document.getElementById('cust-house').value.trim(),
+        city: document.getElementById('cust-city').value.trim(),
+        pincode: document.getElementById('cust-pincode').value.trim()
+      };
+      closeAddressModal();
+      renderApp();
+    }
+
+    function placeCustomerOrder() {
+      const banner = document.getElementById('order-feedback-banner');
+      if (cart.length === 0) {
+        banner.className = "p-3 rounded-xl text-xs font-bold text-center bg-red-100 text-red-700";
+        banner.textContent = "Your cart is empty! Add items first.";
+        banner.classList.remove('hidden');
+        return;
+      }
+      if (!customerDetails) {
+        openAddressModal();
+        return;
+      }
+
+      const subtotal = cart.reduce((acc, i) => {
+        const itemPrice = i.discount ? Math.round(i.price - (i.price * i.discount / 100)) : i.price;
+        return acc + (itemPrice * i.qty);
+      }, 0);
+      const total = subtotal + storeConfig.deliveryFee;
+      const itemsSummary = cart.map(i => `${i.name} (x${i.qty})`).join(", ");
+      const newOrderId = String(Math.floor(1000 + Math.random() * 9000));
+
+      const orderData = {
+        id: newOrderId,
+        customer: { ...customerDetails },
+        items: itemsSummary,
+        total,
+        status: "Pending",
+        date: new Date().toISOString().split('T')[0],
+        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      db.collection("orders").doc(newOrderId).set(orderData).then(() => {
+        cart = [];
+        renderApp();
+        banner.className = "p-3 rounded-xl text-xs font-bold text-center bg-emerald-100 text-emerald-800 border border-emerald-300";
+        banner.textContent = `✅ Order #${newOrderId} saved to Firebase Live successfully!`;
+        banner.classList.remove('hidden');
+        setTimeout(() => banner.classList.add('hidden'), 6000);
+      }).catch((err) => {
+        alert("Firebase Error: " + err.message);
+      });
+    }
+
+    function openOwnerLoginModal() {
+      document.getElementById('owner-login-phone').value = '';
+      document.getElementById('owner-login-pass').value = '';
+      document.getElementById('login-err-msg').classList.add('hidden');
+      document.getElementById('owner-login-modal').classList.remove('hidden');
+    }
+    function closeOwnerLoginModal() { document.getElementById('owner-login-modal').classList.add('hidden'); }
+    function closeOwnerStudio() {
+      document.getElementById('owner-dashboard-modal').classList.add('hidden');
+      document.getElementById('search-input').value = '';
+      document.getElementById('secret-admin-box').classList.add('hidden');
+      renderApp();
+    }
+
+    function togglePassView() {
+      const inp = document.getElementById('owner-login-pass');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function handleOwnerAuth(e) {
+      e.preventDefault();
+      const phone = document.getElementById('owner-login-phone').value.trim();
+      const pass = document.getElementById('owner-login-pass').value.trim();
+      if (phone === "9234471293" && pass === "Kundan Kumar 4015") {
+        document.getElementById('owner-login-phone').value = '';
+        document.getElementById('owner-login-pass').value = '';
+        closeOwnerLoginModal();
+        document.getElementById('owner-dashboard-modal').classList.remove('hidden');
+        renderOwnerLists();
+      } else {
+        document.getElementById('login-err-msg').textContent = "Access Denied: Invalid Admin ID or Password.";
+        document.getElementById('login-err-msg').classList.remove('hidden');
+      }
+    }
+
+    function ownerAddCategory() {
+      const name = document.getElementById('new-cat-name').value.trim();
+      const icon = document.getElementById('new-cat-emoji').value.trim() || '🛍️';
+      const fileInput = document.getElementById('new-cat-file');
+      if (!name) { alert("Please enter category name"); return; }
+
+      compressImageFile(fileInput, function(imgUrl) {
+        db.collection("categories").add({ name, icon, img: imgUrl }).then(() => {
+          document.getElementById('new-cat-name').value = '';
+          document.getElementById('new-cat-emoji').value = '';
+          fileInput.value = '';
+          alert(`Category added to Firebase Live with auto-compressed photo!`);
+        });
+      });
+    }
+
+    function ownerAddProduct() {
+      const name = document.getElementById('new-prod-name').value.trim();
+      const category = document.getElementById('new-prod-cat').value;
+      const price = Number(document.getElementById('new-prod-price').value);
+      const discount = Number(document.getElementById('new-prod-disc').value) || 0;
+      const fileInput = document.getElementById('new-prod-file');
+      if (!name || !price) { alert("Enter product name and price"); return; }
+
+      compressImageFile(fileInput, function(imgUrl) {
+        db.collection("products").add({ name, category, price, discount, img: imgUrl }).then(() => {
+          document.getElementById('new-prod-name').value = '';
+          document.getElementById('new-prod-price').value = '';
+          document.getElementById('new-prod-disc').value = '';
+          fileInput.value = '';
+          alert(`Product added to Firebase Live with auto-compressed photo!`);
+        });
+      });
+    }
+
+    fetchFirebaseData();
+  </script>
+</body>
+</html>

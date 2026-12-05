@@ -1,0 +1,289 @@
+{
+  "entities": {
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Storefront branding, theme accent color, and delivery fee configuration for a GSP Mart instance.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this store instance."
+        },
+        "brandName": {
+          "type": "string",
+          "description": "Display brand name shown in the storefront header (1-60 chars)."
+        },
+        "accentColorHex": {
+          "type": "string",
+          "description": "Hex color code for storefront accent theme (e.g. #F59E0B)."
+        },
+        "deliveryFee": {
+          "type": "integer",
+          "description": "Delivery charge in INR (0-10000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "brandName", "accentColorHex", "deliveryFee", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Grocery product category with emoji icon and optional compressed photo.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this category."
+        },
+        "name": {
+          "type": "string",
+          "description": "Category display name (1-60 chars)."
+        },
+        "icon": {
+          "type": "string",
+          "description": "Emoji icon fallback for the category (1-16 chars)."
+        },
+        "imageBase64": {
+          "type": "string",
+          "description": "Optional auto-compressed JPEG base64 data URI (<= 250000 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "icon", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Store grocery product with MRP price, discount percentage, category, and optional compressed photo.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this product."
+        },
+        "name": {
+          "type": "string",
+          "description": "Product display name (1-120 chars)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Assigned category name (1-60 chars)."
+        },
+        "price": {
+          "type": "integer",
+          "description": "Base MRP price in INR (1-1000000)."
+        },
+        "discount": {
+          "type": "integer",
+          "description": "Discount percentage (0-95)."
+        },
+        "imageBase64": {
+          "type": "string",
+          "description": "Optional auto-compressed JPEG base64 data URI (<= 250000 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "category", "price", "discount", "createdAt", "updatedAt"]
+    },
+    "CustomerAccount": {
+      "title": "CustomerAccount",
+      "description": "Customer account keyed by 10-digit mobile number with salted PBKDF2 password hash, saved delivery address, and persisted shopping cart.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this store namespace."
+        },
+        "mobile": {
+          "type": "string",
+          "description": "10-digit customer mobile number."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional customer display name (<= 80 chars)."
+        },
+        "passwordSalt": {
+          "type": "string",
+          "description": "Base64-encoded cryptographic random salt for PBKDF2."
+        },
+        "passwordHash": {
+          "type": "string",
+          "description": "Base64-encoded PBKDF2-HMAC-SHA256 derived password digest."
+        },
+        "addressName": {
+          "type": "string",
+          "description": "Saved delivery recipient full name (<= 80 chars)."
+        },
+        "addressPhone": {
+          "type": "string",
+          "description": "Saved delivery recipient 10-digit mobile number."
+        },
+        "addressHouse": {
+          "type": "string",
+          "description": "Saved house number / mohalla / village (<= 160 chars)."
+        },
+        "addressCity": {
+          "type": "string",
+          "description": "Saved delivery city (<= 80 chars)."
+        },
+        "addressPincode": {
+          "type": "string",
+          "description": "Saved 6-digit delivery pin code."
+        },
+        "cartProductIds": {
+          "type": "array",
+          "description": "Bounded list of product document IDs in the customer's cart (<= 50)."
+        },
+        "cartQuantities": {
+          "type": "array",
+          "description": "Bounded list of corresponding cart item quantities (<= 50)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "mobile", "passwordSalt", "passwordHash", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer Cash on Delivery grocery order synced in real time with the Admin Control Studio.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this store namespace."
+        },
+        "customerMobile": {
+          "type": "string",
+          "description": "10-digit mobile number of the customer account that placed the order."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Delivery recipient full name (1-80 chars)."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Delivery recipient 10-digit phone number."
+        },
+        "customerHouse": {
+          "type": "string",
+          "description": "Delivery house number / mohalla / village (1-160 chars)."
+        },
+        "customerCity": {
+          "type": "string",
+          "description": "Delivery city (1-80 chars)."
+        },
+        "customerPincode": {
+          "type": "string",
+          "description": "Delivery 6-digit pin code."
+        },
+        "itemsSummary": {
+          "type": "string",
+          "description": "Formatted summary of ordered items and quantities (1-2000 chars)."
+        },
+        "subtotal": {
+          "type": "integer",
+          "description": "Items subtotal in INR."
+        },
+        "deliveryFee": {
+          "type": "integer",
+          "description": "Delivery charge in INR."
+        },
+        "total": {
+          "type": "integer",
+          "description": "Total payable amount in INR (COD)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Packed", "Shipped", "Delivered", "Cancelled"],
+          "description": "Current fulfillment status of the order."
+        },
+        "orderDate": {
+          "type": "string",
+          "description": "Formatted order date string (YYYY-MM-DD)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "customerMobile",
+        "customerName",
+        "customerPhone",
+        "customerHouse",
+        "customerCity",
+        "customerPincode",
+        "itemsSummary",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "status",
+        "orderDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/store_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Per-user storefront branding and delivery charge configuration."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Per-user grocery store categories."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Per-user grocery store product catalog."
+    },
+    "/users/{userId}/customer_accounts/{mobile}": {
+      "schema": { "$ref": "#/entities/CustomerAccount" },
+      "description": "Customer mobile-and-password accounts with saved addresses and carts."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Live customer orders managed in the Admin Control Studio."
+    }
+  }
+}
