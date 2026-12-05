@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.FirebaseBootstrap
 import com.example.data.GspMartRepository
 import com.example.data.SessionDataStore
 import com.example.data.UiState
@@ -32,6 +33,7 @@ import com.example.viewmodel.GspMartViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirebaseBootstrap.ensureInitialized(this)
         enableEdgeToEdge()
         setContent {
             GspMartApp()
@@ -47,8 +49,9 @@ fun GspMartApp() {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
+                FirebaseBootstrap.ensureInitialized(app)
                 GspMartViewModel(
-                    repository = GspMartRepository.createSafely(app),
+                    repository = GspMartRepository(app),
                     sessionStore = SessionDataStore(app)
                 )
             }

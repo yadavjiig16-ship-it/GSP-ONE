@@ -1,9 +1,6 @@
 package com.example.data
 
 import android.content.Context
-import android.util.Log
-import com.example.R
-import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -13,7 +10,8 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
@@ -22,121 +20,147 @@ import java.util.Locale
 import kotlin.random.Random
 
 class GspMartRepository(
-    private val db: FirebaseFirestore?,
+    context: Context,
 ) {
+    private val appContext = context.applicationContext
+
+    private fun resolveDbOrNull(): FirebaseFirestore? =
+        FirebaseBootstrap.getFirestore(appContext)
+
     private fun requireDb(): FirebaseFirestore =
-        db ?: throw IllegalStateException("Firebase database is not initialized. Please check internet connectivity and restart.")
+        resolveDbOrNull() ?: throw IllegalStateException(
+            FirebaseBootstrap.lastInitError
+                ?: "Firebase database could not be initialized. Please verify google-services.json and restart the app."
+        )
 
     // --- REALTIME STREAMS ---
 
-    fun observeStoreSettings(): Flow<StoreSettings> {
-        val firestore = db ?: return flowOf(StoreSettings())
+    fun observeStoreSettings(): Flow<StoreSettings> = flow {
+        val firestore = resolveDbOrNull()
+        if (firestore == null) {
+            emit(StoreSettings())
+            return@flow
+        }
         val path = "store_settings/config"
-        return firestore.collection("store_settings").document("config")
-            .snapshots()
-            .map { snapshot ->
-                if (snapshot.exists()) {
-                    runCatching {
-                        snapshot.toObject(
-                            StoreSettings::class.java,
-                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                        )
-                    }.getOrNull() ?: StoreSettings()
-                } else {
-                    StoreSettings()
+        emitAll(
+            firestore.collection("store_settings").document("config")
+                .snapshots()
+                .map { snapshot ->
+                    if (snapshot.exists()) {
+                        runCatching {
+                            snapshot.toObject(
+                                StoreSettings::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.getOrNull() ?: StoreSettings()
+                    } else {
+                        StoreSettings()
+                    }
                 }
-            }
-            .catch { error ->
-                logStreamError(error, OperationType.GET, path)
-                throw error
-            }
+                .catch { error ->
+                    logStreamError(error, OperationType.GET, path)
+                    throw error
+                }
+        )
     }
 
-    fun observeCategories(): Flow<List<Category>> {
-        val firestore = db ?: return flowOf(emptyList())
+    fun observeCategories(): Flow<List<Category>> = flow {
+        val firestore = requireDb()
         val path = "categories"
-        return firestore.collection("categories")
-            .snapshots()
-            .map { snapshot ->
-                snapshot.documents.mapNotNull { doc ->
-                    runCatching {
-                        doc.toObject(
-                            Category::class.java,
-                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                        )
-                    }.getOrNull()
-                }.sortedBy { it.createdAt?.seconds ?: Long.MAX_VALUE }
-            }
-            .catch { error ->
-                logStreamError(error, OperationType.LIST, path)
-                throw error
-            }
+        emitAll(
+            firestore.collection("categories")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                Category::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.getOrNull()
+                    }.sortedBy { it.createdAt?.seconds ?: Long.MAX_VALUE }
+                }
+                .catch { error ->
+                    logStreamError(error, OperationType.LIST, path)
+                    throw error
+                }
+        )
     }
 
-    fun observeProducts(): Flow<List<Product>> {
-        val firestore = db ?: return flowOf(emptyList())
+    fun observeProducts(): Flow<List<Product>> = flow {
+        val firestore = requireDb()
         val path = "products"
-        return firestore.collection("products")
-            .snapshots()
-            .map { snapshot ->
-                snapshot.documents.mapNotNull { doc ->
-                    runCatching {
-                        doc.toObject(
-                            Product::class.java,
-                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                        )
-                    }.getOrNull()
-                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
-            }
-            .catch { error ->
-                logStreamError(error, OperationType.LIST, path)
-                throw error
-            }
+        emitAll(
+            firestore.collection("products")
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                Product::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.getOrNull()
+                    }.sortedByDescending { it.createdAt?.seconds ?: 0L }
+                }
+                .catch { error ->
+                    logStreamError(error, OperationType.LIST, path)
+                    throw error
+                }
+        )
     }
 
-    fun observeOrders(): Flow<List<Order>> {
-        val firestore = db ?: return flowOf(emptyList())
+    fun observeOrders(): Flow<List<Order>> = flow {
+        val firestore = requireDb()
         val path = "orders"
-        return firestore.collection("orders")
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .snapshots()
-            .map { snapshot ->
-                snapshot.documents.mapNotNull { doc ->
-                    runCatching {
-                        doc.toObject(
-                            Order::class.java,
-                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                        )
-                    }.getOrNull()
+        emitAll(
+            firestore.collection("orders")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(
+                                Order::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.getOrNull()
+                    }
                 }
-            }
-            .catch { error ->
-                logStreamError(error, OperationType.LIST, path)
-                throw error
-            }
+                .catch { error ->
+                    logStreamError(error, OperationType.LIST, path)
+                    throw error
+                }
+        )
     }
 
-    fun observeCustomerAccount(mobile: String): Flow<CustomerAccount?> {
-        val firestore = db ?: return flowOf(null)
+    fun observeCustomerAccount(mobile: String): Flow<CustomerAccount?> = flow {
+        val firestore = resolveDbOrNull()
+        if (firestore == null) {
+            emit(null)
+            return@flow
+        }
         val path = "customer_accounts/$mobile"
-        return firestore.collection("customer_accounts").document(mobile)
-            .snapshots()
-            .map { snapshot ->
-                if (snapshot.exists()) {
-                    runCatching {
-                        snapshot.toObject(
-                            CustomerAccount::class.java,
-                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                        )
-                    }.getOrNull()
-                } else {
-                    null
+        emitAll(
+            firestore.collection("customer_accounts").document(mobile)
+                .snapshots()
+                .map { snapshot ->
+                    if (snapshot.exists()) {
+                        runCatching {
+                            snapshot.toObject(
+                                CustomerAccount::class.java,
+                                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                            )
+                        }.getOrNull()
+                    } else {
+                        null
+                    }
                 }
-            }
-            .catch { error ->
-                logStreamError(error, OperationType.GET, path, mobile)
-                throw error
-            }
+                .catch { error ->
+                    logStreamError(error, OperationType.GET, path, mobile)
+                    throw error
+                }
+        )
     }
 
     private fun logStreamError(
@@ -639,25 +663,6 @@ class GspMartRepository(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
-        }
-    }
-
-    companion object {
-        private const val TAG = "GspMartRepository"
-
-        fun createSafely(context: Context): GspMartRepository {
-            val appContext = context.applicationContext
-            val firestore = try {
-                if (FirebaseApp.getApps(appContext).isEmpty()) {
-                    FirebaseApp.initializeApp(appContext)
-                }
-                val databaseId = appContext.getString(R.string.firestore_database_id)
-                FirebaseFirestore.getInstance(databaseId)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to initialize FirebaseFirestore safely on startup", e)
-                null
-            }
-            return GspMartRepository(firestore)
         }
     }
 }
