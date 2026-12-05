@@ -71,7 +71,12 @@ class GspMartViewModel(
     private val sessionStore: SessionDataStore,
 ) : ViewModel() {
 
-    private val _authUiState = MutableStateFlow(CustomerAuthUiState())
+    private val _authUiState = MutableStateFlow(
+        CustomerAuthUiState(
+            isCheckingSession = false,
+            activeMobile = sessionStore.readCachedMobile()
+        )
+    )
     val authUiState: StateFlow<CustomerAuthUiState> = _authUiState.asStateFlow()
 
     private val _uiState = MutableStateFlow(StorefrontUiState())

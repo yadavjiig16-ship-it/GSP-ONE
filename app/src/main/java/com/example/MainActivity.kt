@@ -4,13 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,9 +25,9 @@ import com.example.ui.screens.CustomerSupportDialog
 import com.example.ui.screens.DeliveryAddressDialog
 import com.example.ui.screens.StorefrontScaffold
 import com.example.ui.theme.GspMartTheme
+import com.example.ui.theme.Slate950
 import com.example.ui.theme.parseAccentHex
 import com.example.viewmodel.GspMartViewModel
-import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,10 +47,8 @@ fun GspMartApp() {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
                 GspMartViewModel(
-                    repository = GspMartRepository(db),
+                    repository = GspMartRepository.createSafely(app),
                     sessionStore = SessionDataStore(app)
                 )
             }
@@ -73,67 +69,66 @@ fun GspMartApp() {
     }
 
     GspMartTheme(accentColor = accentColor) {
-        when {
-            authUiState.isCheckingSession -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Slate950
+        ) {
+            when {
+                authUiState.activeMobile == null -> {
+                    CustomerAuthScreen(
+                        brandName = storeSettings.brandName,
+                        authState = authUiState,
+                        onLogin = viewModel::loginCustomer,
+                        onSignUp = viewModel::signUpCustomer,
+                        onClearMessages = viewModel::clearAuthMessages
+                    )
                 }
-            }
 
-            authUiState.activeMobile == null -> {
-                CustomerAuthScreen(
-                    brandName = storeSettings.brandName,
-                    authState = authUiState,
-                    onLogin = viewModel::loginCustomer,
-                    onSignUp = viewModel::signUpCustomer,
-                    onClearMessages = viewModel::clearAuthMessages
-                )
-            }
+                uiState.isAdminStudioOpen -> {
+                    AdminStudioScreen(
+                        settings = storeSettings,
+                        categories = (categoriesState as? UiState.Success)?.data.orEmpty(),
+                        products = (productsState as? UiState.Success)?.data.orEmpty(),
+                        orders = (ordersState as? UiState.Success)?.data.orEmpty(),
+                        feedbackMessage = uiState.studioFeedbackMessage,
+                        isBusy = uiState.isStudioBusy,
+                        onClose = viewModel::closeAdminStudio,
+                        onClearFeedback = viewModel::clearStudioFeedback,
+                        onUpdateStoreSettings = viewModel::updateStoreSettings,
+                        onAddProduct = viewModel::addProduct,
+                        onUpdateProductPrice = viewModel::updateProductPrice,
+                        onDeleteProduct = viewModel::deleteProduct,
+                        onAddCategory = viewModel::addCategory,
+                        onDeleteCategory = viewModel::deleteCategory,
+                        onUpdateOrderStatus = viewModel::updateOrderStatus,
+                        onDeleteOrder = viewModel::deleteOrder
+                    )
+                }
 
-            uiState.isAdminStudioOpen -> {
-                AdminStudioScreen(
-                    settings = storeSettings,
-                    categories = (categoriesState as? UiState.Success)?.data.orEmpty(),
-                    products = (productsState as? UiState.Success)?.data.orEmpty(),
-                    orders = (ordersState as? UiState.Success)?.data.orEmpty(),
-                    feedbackMessage = uiState.studioFeedbackMessage,
-                    isBusy = uiState.isStudioBusy,
-                    onClose = viewModel::closeAdminStudio,
-                    onClearFeedback = viewModel::clearStudioFeedback,
-                    onUpdateStoreSettings = viewModel::updateStoreSettings,
-                    onAddProduct = viewModel::addProduct,
-                    onUpdateProductPrice = viewModel::updateProductPrice,
-                    onDeleteProduct = viewModel::deleteProduct,
-                    onAddCategory = viewModel::addCategory,
-                    onDeleteCategory = viewModel::deleteCategory,
-                    onUpdateOrderStatus = viewModel::updateOrderStatus,
-                    onDeleteOrder = viewModel::deleteOrder
-                )
-            }
-
-            else -> {
-                StorefrontScaffold(
-                    settings = storeSettings,
-                    uiState = uiState,
-                    customerAccount = customerAccount,
-                    categoriesState = categoriesState,
-                    productsState = productsState,
-                    ordersState = ordersState,
-                    cartItems = cartItems,
-                    onSelectTab = viewModel::selectTab,
-                    onSearchChange = viewModel::updateSearchQuery,
-                    onSelectCategory = viewModel::selectCategory,
-                    onClearCategory = viewModel::clearCategoryFilter,
-                    onAddToCart = viewModel::addToCart,
-                    onBuyNow = viewModel::buyNow,
-                    onUpdateCartQty = viewModel::updateCartQuantity,
-                    onRemoveFromCart = viewModel::removeFromCart,
-                    onPlaceOrder = viewModel::placeCustomerOrder,
-                    onOpenAddressDialog = viewModel::openAddressDialog,
-                    onOpenSupportDialog = viewModel::openSupportDialog,
-                    onOpenAdminLogin = viewModel::openAdminLoginDialog,
-                    onLogoutCustomer = viewModel::logoutCustomer
-                )
+                else -> {
+                    StorefrontScaffold(
+                        settings = storeSettings,
+                        uiState = uiState,
+                        customerAccount = customerAccount,
+                        categoriesState = categoriesState,
+                        productsState = productsState,
+                        ordersState = ordersState,
+                        cartItems = cartItems,
+                        onSelectTab = viewModel::selectTab,
+                        onSearchChange = viewModel::updateSearchQuery,
+                        onSelectCategory = viewModel::selectCategory,
+                        onClearCategory = viewModel::clearCategoryFilter,
+                        onAddToCart = viewModel::addToCart,
+                        onBuyNow = viewModel::buyNow,
+                        onUpdateCartQty = viewModel::updateCartQuantity,
+                        onRemoveFromCart = viewModel::removeFromCart,
+                        onPlaceOrder = viewModel::placeCustomerOrder,
+                        onOpenAddressDialog = viewModel::openAddressDialog,
+                        onOpenSupportDialog = viewModel::openSupportDialog,
+                        onOpenAdminLogin = viewModel::openAdminLoginDialog,
+                        onLogoutCustomer = viewModel::logoutCustomer
+                    )
+                }
             }
         }
 

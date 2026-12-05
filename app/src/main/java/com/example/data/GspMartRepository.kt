@@ -1,7 +1,9 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Log
 import com.example.R
+import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -11,6 +13,7 @@ import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
@@ -19,26 +22,26 @@ import java.util.Locale
 import kotlin.random.Random
 
 class GspMartRepository(
-    private val db: FirebaseFirestore,
+    private val db: FirebaseFirestore?,
 ) {
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
-    )
+    private fun requireDb(): FirebaseFirestore =
+        db ?: throw IllegalStateException("Firebase database is not initialized. Please check internet connectivity and restart.")
 
     // --- REALTIME STREAMS ---
 
     fun observeStoreSettings(): Flow<StoreSettings> {
+        val firestore = db ?: return flowOf(StoreSettings())
         val path = "store_settings/config"
-        return db.collection("store_settings").document("config")
+        return firestore.collection("store_settings").document("config")
             .snapshots()
             .map { snapshot ->
                 if (snapshot.exists()) {
-                    snapshot.toObject(
-                        StoreSettings::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    ) ?: StoreSettings()
+                    runCatching {
+                        snapshot.toObject(
+                            StoreSettings::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull() ?: StoreSettings()
                 } else {
                     StoreSettings()
                 }
@@ -50,14 +53,19 @@ class GspMartRepository(
     }
 
     fun observeCategories(): Flow<List<Category>> {
+        val firestore = db ?: return flowOf(emptyList())
         val path = "categories"
-        return db.collection("categories")
+        return firestore.collection("categories")
             .snapshots()
             .map { snapshot ->
-                snapshot.toObjects(
-                    Category::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedBy { it.createdAt?.seconds ?: Long.MAX_VALUE }
+                snapshot.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            Category::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedBy { it.createdAt?.seconds ?: Long.MAX_VALUE }
             }
             .catch { error ->
                 logStreamError(error, OperationType.LIST, path)
@@ -66,14 +74,19 @@ class GspMartRepository(
     }
 
     fun observeProducts(): Flow<List<Product>> {
+        val firestore = db ?: return flowOf(emptyList())
         val path = "products"
-        return db.collection("products")
+        return firestore.collection("products")
             .snapshots()
             .map { snapshot ->
-                snapshot.toObjects(
-                    Product::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                snapshot.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            Product::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
             .catch { error ->
                 logStreamError(error, OperationType.LIST, path)
@@ -82,15 +95,20 @@ class GspMartRepository(
     }
 
     fun observeOrders(): Flow<List<Order>> {
+        val firestore = db ?: return flowOf(emptyList())
         val path = "orders"
-        return db.collection("orders")
+        return firestore.collection("orders")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .snapshots()
             .map { snapshot ->
-                snapshot.toObjects(
-                    Order::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                )
+                snapshot.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            Order::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }
             }
             .catch { error ->
                 logStreamError(error, OperationType.LIST, path)
@@ -99,15 +117,18 @@ class GspMartRepository(
     }
 
     fun observeCustomerAccount(mobile: String): Flow<CustomerAccount?> {
+        val firestore = db ?: return flowOf(null)
         val path = "customer_accounts/$mobile"
-        return db.collection("customer_accounts").document(mobile)
+        return firestore.collection("customer_accounts").document(mobile)
             .snapshots()
             .map { snapshot ->
                 if (snapshot.exists()) {
-                    snapshot.toObject(
-                        CustomerAccount::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
+                    runCatching {
+                        snapshot.toObject(
+                            CustomerAccount::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
                 } else {
                     null
                 }
@@ -139,7 +160,8 @@ class GspMartRepository(
     suspend fun ensureInitialCatalogSeeded(): Result<Unit> {
         var currentPath = "store_settings/config"
         return try {
-            val settingsRef = db.collection("store_settings").document("config")
+            val firestore = requireDb()
+            val settingsRef = firestore.collection("store_settings").document("config")
             val settingsSnap = settingsRef.get().await()
             if (!settingsSnap.exists()) {
                 val settingsPayload = mapOf(
@@ -153,7 +175,7 @@ class GspMartRepository(
             }
 
             currentPath = "categories"
-            val existingCats = db.collection("categories").limit(1).get().await()
+            val existingCats = firestore.collection("categories").limit(1).get().await()
             if (existingCats.isEmpty) {
                 val defaultCategories = listOf(
                     Triple("cat_rice_atta", "Rice & Atta", "🌾"),
@@ -169,12 +191,12 @@ class GspMartRepository(
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
-                    db.collection("categories").document(docId).set(payload).await()
+                    firestore.collection("categories").document(docId).set(payload).await()
                 }
             }
 
             currentPath = "products"
-            val existingProds = db.collection("products").limit(1).get().await()
+            val existingProds = firestore.collection("products").limit(1).get().await()
             if (existingProds.isEmpty) {
                 val defaultProducts = listOf(
                     listOf("prod_atta_10kg", "Aashirvaad Shudh Chakki Atta (10kg)", "Rice & Atta", 465L, 15L),
@@ -193,7 +215,7 @@ class GspMartRepository(
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
-                    db.collection("products").document(docId).set(payload).await()
+                    firestore.collection("products").document(docId).set(payload).await()
                 }
             }
             Result.success(Unit)
@@ -215,6 +237,7 @@ class GspMartRepository(
         val cleanMobile = mobile.trim()
         val path = "customer_accounts/$cleanMobile"
         return try {
+            val firestore = requireDb()
             require(cleanMobile.matches(Regex("^[0-9]{10}$"))) {
                 "Please enter a valid 10-digit mobile number."
             }
@@ -225,7 +248,7 @@ class GspMartRepository(
             require(cleanName.isNotEmpty()) {
                 "Please enter your full name."
             }
-            val docRef = db.collection("customer_accounts").document(cleanMobile)
+            val docRef = firestore.collection("customer_accounts").document(cleanMobile)
             val existingDoc = docRef.get().await()
             if (existingDoc.exists()) {
                 return Result.failure(
@@ -249,15 +272,16 @@ class GspMartRepository(
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             docRef.set(payload).await()
-            val created = docRef.get().await()
-                .toObject(CustomerAccount::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                ?: CustomerAccount(
-                    id = cleanMobile,
-                    mobile = cleanMobile,
-                    displayName = cleanName,
-                    passwordSalt = hashed.saltBase64,
-                    passwordHash = hashed.hashBase64,
-                )
+            val created = runCatching {
+                docRef.get().await()
+                    .toObject(CustomerAccount::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }.getOrNull() ?: CustomerAccount(
+                id = cleanMobile,
+                mobile = cleanMobile,
+                displayName = cleanName,
+                passwordSalt = hashed.saltBase64,
+                passwordHash = hashed.hashBase64,
+            )
             Result.success(created)
         } catch (e: CancellationException) {
             throw e
@@ -274,20 +298,23 @@ class GspMartRepository(
         val cleanMobile = mobile.trim()
         val path = "customer_accounts/$cleanMobile"
         return try {
+            val firestore = requireDb()
             require(cleanMobile.matches(Regex("^[0-9]{10}$"))) {
                 "Please enter a valid 10-digit mobile number."
             }
-            val docRef = db.collection("customer_accounts").document(cleanMobile)
+            val docRef = firestore.collection("customer_accounts").document(cleanMobile)
             val snap = docRef.get().await()
             if (!snap.exists()) {
                 return Result.failure(
                     IllegalArgumentException("No account found for $cleanMobile. Please Sign Up first.")
                 )
             }
-            val account = snap.toObject(
-                CustomerAccount::class.java,
-                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-            ) ?: return Result.failure(IllegalStateException("Account data could not be loaded."))
+            val account = runCatching {
+                snap.toObject(
+                    CustomerAccount::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                )
+            }.getOrNull() ?: return Result.failure(IllegalStateException("Account data could not be loaded."))
 
             val verified = PasswordSecurity.verifyPassword(
                 password = password,
@@ -314,6 +341,7 @@ class GspMartRepository(
     ): Result<Unit> {
         val path = "customer_accounts/$mobile"
         return try {
+            val firestore = requireDb()
             val payload = mapOf(
                 "displayName" to address.fullName.trim().take(80),
                 "addressName" to address.fullName.trim().take(80),
@@ -323,7 +351,7 @@ class GspMartRepository(
                 "addressPincode" to address.pincode.trim().take(10),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
-            db.collection("customer_accounts").document(mobile)
+            firestore.collection("customer_accounts").document(mobile)
                 .update(payload)
                 .await()
             Result.success(Unit)
@@ -342,6 +370,7 @@ class GspMartRepository(
     ): Result<Unit> {
         val path = "customer_accounts/$mobile"
         return try {
+            val firestore = requireDb()
             val safeIds = cartProductIds.take(50)
             val safeQty = cartQuantities.take(50)
             val payload = mapOf(
@@ -349,7 +378,7 @@ class GspMartRepository(
                 "cartQuantities" to safeQty,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
-            db.collection("customer_accounts").document(mobile)
+            firestore.collection("customer_accounts").document(mobile)
                 .update(payload)
                 .await()
             Result.success(Unit)
@@ -372,6 +401,7 @@ class GspMartRepository(
         val orderId = Random.nextInt(100000, 999999).toString()
         val path = "orders/$orderId"
         return try {
+            val firestore = requireDb()
             require(cartItems.isNotEmpty()) { "Your cart is empty." }
             val subtotal = cartItems.sumOf { it.lineTotal }
             val total = subtotal + deliveryFee
@@ -396,7 +426,7 @@ class GspMartRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
-            db.collection("orders").document(orderId).set(payload).await()
+            firestore.collection("orders").document(orderId).set(payload).await()
             Result.success(orderId)
         } catch (e: CancellationException) {
             throw e
@@ -412,8 +442,9 @@ class GspMartRepository(
     ): Result<Unit> {
         val path = "orders/$orderId"
         return try {
+            val firestore = requireDb()
             require(orderId.isNotBlank()) { "Order ID is required." }
-            db.collection("orders").document(orderId)
+            firestore.collection("orders").document(orderId)
                 .update(
                     mapOf(
                         "status" to newStatus.label,
@@ -433,7 +464,8 @@ class GspMartRepository(
     suspend fun deleteOrder(orderId: String): Result<Unit> {
         val path = "orders/$orderId"
         return try {
-            db.collection("orders").document(orderId).delete().await()
+            val firestore = requireDb()
+            firestore.collection("orders").document(orderId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -452,6 +484,7 @@ class GspMartRepository(
     ): Result<Unit> {
         val path = "store_settings/config"
         return try {
+            val firestore = requireDb()
             val cleanBrand = brandName.trim().ifBlank { "GSP Mart" }.take(60)
             val cleanHex = if (accentColorHex.matches(Regex("^#[0-9A-Fa-f]{6}$"))) {
                 accentColorHex
@@ -459,7 +492,7 @@ class GspMartRepository(
                 "#F59E0B"
             }
             val safeFee = deliveryFee.coerceIn(0L, 10_000L)
-            val docRef = db.collection("store_settings").document("config")
+            val docRef = firestore.collection("store_settings").document("config")
             val snap = docRef.get().await()
             if (snap.exists()) {
                 docRef.update(
@@ -497,10 +530,11 @@ class GspMartRepository(
     ): Result<Unit> {
         var path = "categories"
         return try {
+            val firestore = requireDb()
             val cleanName = name.trim().take(60)
             require(cleanName.isNotEmpty()) { "Category name is required." }
             val cleanIcon = icon.trim().ifBlank { "🛍️" }.take(16)
-            val docRef = db.collection("categories").document()
+            val docRef = firestore.collection("categories").document()
             path = docRef.path
             val payload = mapOf(
                 "name" to cleanName,
@@ -522,7 +556,8 @@ class GspMartRepository(
     suspend fun deleteCategory(categoryId: String): Result<Unit> {
         val path = "categories/$categoryId"
         return try {
-            db.collection("categories").document(categoryId).delete().await()
+            val firestore = requireDb()
+            firestore.collection("categories").document(categoryId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -541,12 +576,13 @@ class GspMartRepository(
     ): Result<Unit> {
         var path = "products"
         return try {
+            val firestore = requireDb()
             val cleanName = name.trim().take(120)
             require(cleanName.isNotEmpty()) { "Product name is required." }
             require(price in 1L..1_000_000L) { "Price must be between ₹1 and ₹10,00,000." }
             val cleanCategory = category.trim().ifBlank { "Grocery" }.take(60)
             val safeDiscount = discount.coerceIn(0L, 95L)
-            val docRef = db.collection("products").document()
+            val docRef = firestore.collection("products").document()
             path = docRef.path
             val payload = mapOf(
                 "name" to cleanName,
@@ -573,8 +609,9 @@ class GspMartRepository(
     ): Result<Unit> {
         val path = "products/$productId"
         return try {
+            val firestore = requireDb()
             require(newPrice in 1L..1_000_000L) { "Price must be between ₹1 and ₹10,00,000." }
-            db.collection("products").document(productId)
+            firestore.collection("products").document(productId)
                 .update(
                     mapOf(
                         "price" to newPrice,
@@ -594,13 +631,33 @@ class GspMartRepository(
     suspend fun deleteProduct(productId: String): Result<Unit> {
         val path = "products/$productId"
         return try {
-            db.collection("products").document(productId).delete().await()
+            val firestore = requireDb()
+            firestore.collection("products").document(productId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
+        }
+    }
+
+    companion object {
+        private const val TAG = "GspMartRepository"
+
+        fun createSafely(context: Context): GspMartRepository {
+            val appContext = context.applicationContext
+            val firestore = try {
+                if (FirebaseApp.getApps(appContext).isEmpty()) {
+                    FirebaseApp.initializeApp(appContext)
+                }
+                val databaseId = appContext.getString(R.string.firestore_database_id)
+                FirebaseFirestore.getInstance(databaseId)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to initialize FirebaseFirestore safely on startup", e)
+                null
+            }
+            return GspMartRepository(firestore)
         }
     }
 }
