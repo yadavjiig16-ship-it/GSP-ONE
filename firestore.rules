@@ -3,32 +3,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 1. Global Safety Net (Default Deny)
+    // 1. Default deny for all unknown collections
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // 2. Reusable Hardened Primitives
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isAdmin() {
-      return isSignedIn() && (
-        ('email' in request.auth.token &&
-         'email_verified' in request.auth.token &&
-         request.auth.token.email == 'sk7006593681@gmail.com' &&
-         request.auth.token.email_verified == true) ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
-    }
-
+    // 2. Reusable Primitives
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
     function isValidMobile(mobile) {
@@ -43,242 +25,121 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    // 3. Entity Validators (Custom Mobile+Password Auth & Real-Time Storefront)
 
-    function isValidStoreSettings(data, userId) {
-      return data.userId is string && data.userId == userId &&
-             data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60 &&
-             data.accentColorHex is string && data.accentColorHex.size() == 7 && data.accentColorHex.matches('^#[0-9A-Fa-f]{6}$') &&
-             data.deliveryFee is int && data.deliveryFee >= 0 && data.deliveryFee <= 10000 &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    function isValidStoreSettings(data) {
+      return data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 80 &&
+             (!('accentColorHex' in data) || (data.accentColorHex is string && data.accentColorHex.size() == 7 && data.accentColorHex.matches('^#[0-9A-Fa-f]{6}$'))) &&
+             (!('deliveryFee' in data) || (data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 50000));
     }
 
-    function isValidCategory(data, userId) {
-      return data.userId is string && data.userId == userId &&
-             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
-             data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 16 &&
-             (!('imageBase64' in data) || (data.imageBase64 is string && data.imageBase64.size() <= 250000)) &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             (!('icon' in data) || (data.icon is string && data.icon.size() <= 32)) &&
+             (!('imageBase64' in data) || (data.imageBase64 is string && data.imageBase64.size() <= 900000));
     }
 
-    function isValidProduct(data, userId) {
-      return data.userId is string && data.userId == userId &&
-             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
-             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
-             data.price is int && data.price >= 1 && data.price <= 1000000 &&
-             data.discount is int && data.discount >= 0 && data.discount <= 95 &&
-             (!('imageBase64' in data) || (data.imageBase64 is string && data.imageBase64.size() <= 250000)) &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    function isValidProduct(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 100)) &&
+             data.price is number && data.price >= 0 && data.price <= 10000000 &&
+             (!('discount' in data) || (data.discount is number && data.discount >= 0 && data.discount <= 100)) &&
+             (!('imageBase64' in data) || (data.imageBase64 is string && data.imageBase64.size() <= 900000));
     }
 
-    function isValidCustomerAccount(data, userId, mobileId) {
-      return data.userId is string && data.userId == userId &&
-             isValidMobile(data.mobile) && data.mobile == mobileId &&
-             data.passwordSalt is string && data.passwordSalt.size() >= 16 && data.passwordSalt.size() <= 128 &&
-             data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 256 &&
-             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
-             (!('addressName' in data) || (data.addressName is string && data.addressName.size() <= 80)) &&
-             (!('addressPhone' in data) || (data.addressPhone is string && data.addressPhone.size() <= 15)) &&
-             (!('addressHouse' in data) || (data.addressHouse is string && data.addressHouse.size() <= 160)) &&
-             (!('addressCity' in data) || (data.addressCity is string && data.addressCity.size() <= 80)) &&
-             (!('addressPincode' in data) || (data.addressPincode is string && data.addressPincode.size() <= 10)) &&
-             (!('cartProductIds' in data) || (data.cartProductIds is list && data.cartProductIds.size() <= 50 && (data.cartProductIds.size() == 0 || data.cartProductIds[0] is string))) &&
-             (!('cartQuantities' in data) || (data.cartQuantities is list && data.cartQuantities.size() <= 50 && (data.cartQuantities.size() == 0 || data.cartQuantities[0] is int))) &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    function isValidCustomerAccount(data, mobileId) {
+      return isValidMobile(data.mobile) && data.mobile == mobileId &&
+             data.passwordSalt is string && data.passwordSalt.size() >= 8 && data.passwordSalt.size() <= 256 &&
+             data.passwordHash is string && data.passwordHash.size() >= 16 && data.passwordHash.size() <= 512 &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('addressName' in data) || (data.addressName is string && data.addressName.size() <= 120)) &&
+             (!('addressPhone' in data) || (data.addressPhone is string && data.addressPhone.size() <= 20)) &&
+             (!('addressHouse' in data) || (data.addressHouse is string && data.addressHouse.size() <= 250)) &&
+             (!('addressCity' in data) || (data.addressCity is string && data.addressCity.size() <= 120)) &&
+             (!('addressPincode' in data) || (data.addressPincode is string && data.addressPincode.size() <= 15)) &&
+             (!('cartProductIds' in data) || (data.cartProductIds is list && data.cartProductIds.size() <= 100)) &&
+             (!('cartQuantities' in data) || (data.cartQuantities is list && data.cartQuantities.size() <= 100));
     }
 
     function isValidOrderStatus(status) {
       return status in ['Pending', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
     }
 
-    function isValidOrder(data, userId) {
-      return data.userId is string && data.userId == userId &&
-             isValidMobile(data.customerMobile) &&
-             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
-             data.customerPhone is string && data.customerPhone.size() >= 10 && data.customerPhone.size() <= 15 &&
-             data.customerHouse is string && data.customerHouse.size() >= 1 && data.customerHouse.size() <= 160 &&
-             data.customerCity is string && data.customerCity.size() >= 1 && data.customerCity.size() <= 80 &&
-             data.customerPincode is string && data.customerPincode.size() >= 6 && data.customerPincode.size() <= 10 &&
-             data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 2000 &&
-             data.subtotal is int && data.subtotal >= 0 && data.subtotal <= 10000000 &&
-             data.deliveryFee is int && data.deliveryFee >= 0 && data.deliveryFee <= 10000 &&
-             data.total is int && data.total >= 0 && data.total <= 10010000 &&
+    function isValidOrder(data) {
+      return isValidMobile(data.customerMobile) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 20 &&
+             data.customerHouse is string && data.customerHouse.size() >= 1 && data.customerHouse.size() <= 250 &&
+             data.customerCity is string && data.customerCity.size() >= 1 && data.customerCity.size() <= 120 &&
+             data.customerPincode is string && data.customerPincode.size() >= 4 && data.customerPincode.size() <= 15 &&
+             data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 4000 &&
+             data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000 &&
+             data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 50000 &&
+             data.total is number && data.total >= 0 && data.total <= 10050000 &&
              isValidOrderStatus(data.status) &&
-             data.orderDate is string && data.orderDate.size() >= 1 && data.orderDate.size() <= 30 &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
+             (!('orderDate' in data) || (data.orderDate is string && data.orderDate.size() <= 40));
     }
 
-    // 4. Collection Rules (User-Isolated Subcollections)
+    // 4. GSP Mart Store & Custom Auth Collections (No Firebase Auth required)
 
+    // Store Settings (/store_settings/{settingId})
+    match /store_settings/{settingId} {
+      allow read: if isValidId(settingId);
+      allow create, update: if isValidId(settingId) && isValidStoreSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Grocery Categories (/categories/{categoryId})
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isValidId(categoryId) && isValidCategory(incoming());
+      allow delete: if isValidId(categoryId);
+    }
+
+    // Grocery Products (/products/{productId})
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update: if isValidId(productId) && isValidProduct(incoming());
+      allow delete: if isValidId(productId);
+    }
+
+    // Customer Mobile + Password Accounts (/customer_accounts/{mobile})
+    // Direct lookup by 10-digit mobile number; password hash & salt are immutable once created.
+    match /customer_accounts/{mobile} {
+      allow get: if isValidMobile(mobile);
+      allow list: if false;
+      allow create: if isValidMobile(mobile) && isValidCustomerAccount(incoming(), mobile);
+      allow update: if isValidMobile(mobile) &&
+                       isValidCustomerAccount(incoming(), mobile) &&
+                       incoming().mobile == existing().mobile &&
+                       incoming().passwordSalt == existing().passwordSalt &&
+                       incoming().passwordHash == existing().passwordHash;
+      allow delete: if false;
+    }
+
+    // Customer Orders (/orders/{orderId})
+    match /orders/{orderId} {
+      allow read: if true;
+      allow create: if isValidId(orderId) && isValidOrder(incoming());
+      allow update: if isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().customerMobile == existing().customerMobile;
+      allow delete: if isValidId(orderId);
+    }
+
+    // Custom User Profiles & Cart Collections (/users/{userId}, /cart/{cartId})
     match /users/{userId} {
+      allow get, create, update: if isValidId(userId);
+      allow list, delete: if false;
 
-      // Store Settings (/users/{userId}/store_settings/{settingId})
-      match /store_settings/{settingId} {
-        allow get: if isSignedIn() && isValidId(settingId) && (isOwner(userId) || isAdmin());
-        allow list: if isOwner(userId) || isAdmin();
-
-        allow create: if isSignedIn() &&
-                         isValidId(settingId) &&
-                         (isOwner(userId) || isAdmin()) &&
-                         incoming().keys().hasAll(['userId', 'brandName', 'accentColorHex', 'deliveryFee', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'brandName', 'accentColorHex', 'deliveryFee', 'createdAt', 'updatedAt']) &&
-                         isValidStoreSettings(incoming(), userId);
-
-        allow update: if isSignedIn() &&
-                         isValidId(settingId) &&
-                         isValidStoreSettings(incoming(), userId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
-                         (
-                           isAdmin() ||
-                           (
-                             isOwner(userId) &&
-                             incoming().diff(existing()).affectedKeys().hasOnly(['brandName', 'accentColorHex', 'deliveryFee', 'updatedAt'])
-                           )
-                         );
-
-        allow delete: if isSignedIn() && isValidId(settingId) && (isOwner(userId) || isAdmin());
+      match /{subcollection}/{docId} {
+        allow read, write: if isValidId(userId) && isValidId(docId) &&
+                              subcollection in ['cart', 'orders', 'products', 'categories', 'store_settings', 'customer_accounts'];
       }
+    }
 
-      // Grocery Categories (/users/{userId}/categories/{categoryId})
-      match /categories/{categoryId} {
-        allow get: if isSignedIn() && isValidId(categoryId) && (isOwner(userId) || isAdmin());
-        allow list: if isOwner(userId) || isAdmin();
-
-        allow create: if isSignedIn() &&
-                         isValidId(categoryId) &&
-                         (isOwner(userId) || isAdmin()) &&
-                         incoming().keys().hasAll(['userId', 'name', 'icon', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'name', 'icon', 'imageBase64', 'createdAt', 'updatedAt']) &&
-                         isValidCategory(incoming(), userId);
-
-        allow update: if isSignedIn() &&
-                         isValidId(categoryId) &&
-                         isValidCategory(incoming(), userId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
-                         (
-                           isAdmin() ||
-                           (
-                             isOwner(userId) &&
-                             incoming().diff(existing()).affectedKeys().hasOnly(['name', 'icon', 'imageBase64', 'updatedAt'])
-                           )
-                         );
-
-        allow delete: if isSignedIn() && isValidId(categoryId) && (isOwner(userId) || isAdmin());
-      }
-
-      // Grocery Products (/users/{userId}/products/{productId})
-      match /products/{productId} {
-        allow get: if isSignedIn() && isValidId(productId) && (isOwner(userId) || isAdmin());
-        allow list: if isOwner(userId) || isAdmin();
-
-        allow create: if isSignedIn() &&
-                         isValidId(productId) &&
-                         (isOwner(userId) || isAdmin()) &&
-                         incoming().keys().hasAll(['userId', 'name', 'category', 'price', 'discount', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'name', 'category', 'price', 'discount', 'imageBase64', 'createdAt', 'updatedAt']) &&
-                         isValidProduct(incoming(), userId);
-
-        allow update: if isSignedIn() &&
-                         isValidId(productId) &&
-                         isValidProduct(incoming(), userId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
-                         (
-                           isAdmin() ||
-                           (
-                             isOwner(userId) &&
-                             incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'price', 'discount', 'imageBase64', 'updatedAt'])
-                           )
-                         );
-
-        allow delete: if isSignedIn() && isValidId(productId) && (isOwner(userId) || isAdmin());
-      }
-
-      // Customer Accounts (/users/{userId}/customer_accounts/{mobile})
-      match /customer_accounts/{mobile} {
-        allow get: if isSignedIn() && isValidMobile(mobile) && (isOwner(userId) || isAdmin());
-        allow list: if isOwner(userId) || isAdmin();
-
-        allow create: if isSignedIn() &&
-                         isValidMobile(mobile) &&
-                         (isOwner(userId) || isAdmin()) &&
-                         incoming().keys().hasAll(['userId', 'mobile', 'passwordSalt', 'passwordHash', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly([
-                           'userId', 'mobile', 'displayName', 'passwordSalt', 'passwordHash',
-                           'addressName', 'addressPhone', 'addressHouse', 'addressCity', 'addressPincode',
-                           'cartProductIds', 'cartQuantities', 'createdAt', 'updatedAt'
-                         ]) &&
-                         isValidCustomerAccount(incoming(), userId, mobile);
-
-        allow update: if isSignedIn() &&
-                         isValidMobile(mobile) &&
-                         isValidCustomerAccount(incoming(), userId, mobile) &&
-                         incoming().userId == existing().userId &&
-                         incoming().mobile == existing().mobile &&
-                         incoming().passwordSalt == existing().passwordSalt &&
-                         incoming().passwordHash == existing().passwordHash &&
-                         incoming().createdAt == existing().createdAt &&
-                         (
-                           isAdmin() ||
-                           (
-                             isOwner(userId) &&
-                             (
-                               incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'addressName', 'addressPhone', 'addressHouse', 'addressCity', 'addressPincode', 'updatedAt']) ||
-                               incoming().diff(existing()).affectedKeys().hasOnly(['cartProductIds', 'cartQuantities', 'updatedAt'])
-                             )
-                           )
-                         );
-
-        allow delete: if isSignedIn() && isValidMobile(mobile) && (isOwner(userId) || isAdmin());
-      }
-
-      // Customer Orders (/users/{userId}/orders/{orderId})
-      match /orders/{orderId} {
-        allow get: if isSignedIn() && isValidId(orderId) && (isOwner(userId) || isAdmin());
-        allow list: if isOwner(userId) || isAdmin();
-
-        allow create: if isSignedIn() &&
-                         isValidId(orderId) &&
-                         (isOwner(userId) || isAdmin()) &&
-                         incoming().status == 'Pending' &&
-                         incoming().keys().hasAll([
-                           'userId', 'customerMobile', 'customerName', 'customerPhone',
-                           'customerHouse', 'customerCity', 'customerPincode',
-                           'itemsSummary', 'subtotal', 'deliveryFee', 'total',
-                           'status', 'orderDate', 'createdAt', 'updatedAt'
-                         ]) &&
-                         incoming().keys().hasOnly([
-                           'userId', 'customerMobile', 'customerName', 'customerPhone',
-                           'customerHouse', 'customerCity', 'customerPincode',
-                           'itemsSummary', 'subtotal', 'deliveryFee', 'total',
-                           'status', 'orderDate', 'createdAt', 'updatedAt'
-                         ]) &&
-                         isValidOrder(incoming(), userId);
-
-        allow update: if isSignedIn() &&
-                         isValidId(orderId) &&
-                         isValidOrder(incoming(), userId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().customerMobile == existing().customerMobile &&
-                         incoming().createdAt == existing().createdAt &&
-                         (
-                           isAdmin() ||
-                           (
-                             isOwner(userId) &&
-                             !(existing().status in ['Delivered', 'Cancelled']) &&
-                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-                           )
-                         );
-
-        allow delete: if isSignedIn() && isValidId(orderId) && (isOwner(userId) || isAdmin());
-      }
+    match /cart/{cartId} {
+      allow read, write: if isValidId(cartId);
     }
   }
 }

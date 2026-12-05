@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.LocationOn
@@ -403,7 +402,6 @@ fun AccountTabContent(
     onEditAddress: () -> Unit,
     onOpenSupport: () -> Unit,
     onLogoutCustomer: () -> Unit,
-    onDisconnectCloud: () -> Unit,
 ) {
     val displayName = customerAccount?.displayName?.takeIf { it.isNotBlank() } ?: "GSP Mart Customer"
     val mobile = customerAccount?.mobile.orEmpty()
@@ -595,28 +593,6 @@ fun AccountTabContent(
         } else {
             items(customerOrders, key = { it.id }) { order ->
                 CustomerOrderCard(order = order)
-            }
-        }
-
-        item {
-            TextButton(
-                onClick = onDisconnectCloud,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("disconnect_cloud_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CloudOff,
-                    contentDescription = null,
-                    tint = Slate500,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Switch Device Cloud Sync Account",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Slate500
-                )
             }
         }
     }

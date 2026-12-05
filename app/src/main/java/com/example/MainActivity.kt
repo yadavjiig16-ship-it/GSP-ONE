@@ -9,26 +9,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.auth.authStateFlow
-import com.example.auth.signOutFirebaseCloud
 import com.example.data.GspMartRepository
 import com.example.data.SessionDataStore
 import com.example.data.UiState
 import com.example.ui.screens.AdminLoginDialog
 import com.example.ui.screens.AdminStudioScreen
-import com.example.ui.screens.CloudConnectScreen
 import com.example.ui.screens.CustomerAuthScreen
 import com.example.ui.screens.CustomerSupportDialog
 import com.example.ui.screens.DeliveryAddressDialog
@@ -36,9 +29,6 @@ import com.example.ui.screens.StorefrontScaffold
 import com.example.ui.theme.GspMartTheme
 import com.example.ui.theme.parseAccentHex
 import com.example.viewmodel.GspMartViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
@@ -46,36 +36,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            GspMartRoot()
+            GspMartApp()
         }
     }
 }
 
 @Composable
-fun GspMartRoot(auth: FirebaseAuth = Firebase.auth) {
-    val currentUser by auth.authStateFlow()
-        .collectAsStateWithLifecycle(initialValue = auth.currentUser)
-
-    val user = currentUser
-    if (user == null) {
-        GspMartTheme {
-            CloudConnectScreen(onAuthSuccess = {})
-        }
-    } else {
-        key(user.uid) {
-            AuthenticatedGspMartApp(currentUserId = user.uid)
-        }
-    }
-}
-
-@Composable
-private fun AuthenticatedGspMartApp(currentUserId: String) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-
+fun GspMartApp() {
     val viewModel: GspMartViewModel = viewModel(
-        key = currentUserId,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
@@ -85,8 +53,7 @@ private fun AuthenticatedGspMartApp(currentUserId: String) {
                 val db = FirebaseFirestore.getInstance(databaseId)
                 GspMartViewModel(
                     repository = GspMartRepository(db),
-                    sessionStore = SessionDataStore(app),
-                    currentUserId = currentUserId
+                    sessionStore = SessionDataStore(app)
                 )
             }
         }
@@ -165,13 +132,7 @@ private fun AuthenticatedGspMartApp(currentUserId: String) {
                     onOpenAddressDialog = viewModel::openAddressDialog,
                     onOpenSupportDialog = viewModel::openSupportDialog,
                     onOpenAdminLogin = viewModel::openAdminLoginDialog,
-                    onLogoutCustomer = viewModel::logoutCustomer,
-                    onDisconnectCloud = {
-                        signOutFirebaseCloud(
-                            credentialManager = credentialManager,
-                            scope = scope
-                        )
-                    }
+                    onLogoutCustomer = viewModel::logoutCustomer
                 )
             }
         }

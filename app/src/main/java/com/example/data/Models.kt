@@ -17,7 +17,6 @@ sealed interface UiState<out T> {
 @IgnoreExtraProperties
 data class StoreSettings(
     @DocumentId val id: String = "config",
-    val userId: String = "",
     val brandName: String = "GSP Mart",
     val accentColorHex: String = "#F59E0B",
     val deliveryFee: Long = 30L,
@@ -29,7 +28,6 @@ data class StoreSettings(
 @IgnoreExtraProperties
 data class Category(
     @DocumentId val id: String = "",
-    val userId: String = "",
     val name: String = "",
     val icon: String = "🛍️",
     val imageBase64: String = "",
@@ -41,7 +39,6 @@ data class Category(
 @IgnoreExtraProperties
 data class Product(
     @DocumentId val id: String = "",
-    val userId: String = "",
     val name: String = "",
     val category: String = "Grocery",
     val price: Long = 0L,
@@ -62,7 +59,6 @@ data class Product(
 @IgnoreExtraProperties
 data class CustomerAccount(
     @DocumentId val id: String = "",
-    val userId: String = "",
     val mobile: String = "",
     val displayName: String = "",
     val passwordSalt: String = "",
@@ -125,7 +121,6 @@ enum class OrderStatus(val label: String) {
 @IgnoreExtraProperties
 data class Order(
     @DocumentId val id: String = "",
-    val userId: String = "",
     val customerMobile: String = "",
     val customerName: String = "",
     val customerPhone: String = "",

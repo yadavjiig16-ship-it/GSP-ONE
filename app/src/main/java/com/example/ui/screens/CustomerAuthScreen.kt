@@ -134,7 +134,7 @@ fun CustomerAuthScreen(
                             color = PureWhite
                         )
                         Text(
-                            text = "DIRECT MOBILE LOGIN • NO OTP • NO GMAIL",
+                            text = "FRESH GROCERIES • MOBILE ACCOUNT LOGIN",
                             style = MaterialTheme.typography.labelSmall,
                             color = Amber400
                         )

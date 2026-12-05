@@ -2,13 +2,9 @@
   "entities": {
     "StoreSettings": {
       "title": "StoreSettings",
-      "description": "Storefront branding, theme accent color, and delivery fee configuration for a GSP Mart instance.",
+      "description": "Storefront branding, theme accent color, and delivery fee configuration for GSP Mart.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated Firebase UID owning this store instance."
-        },
         "brandName": {
           "type": "string",
           "description": "Display brand name shown in the storefront header (1-60 chars)."
@@ -32,17 +28,13 @@
           "description": "Server timestamp updated on every write via FieldValue.serverTimestamp()."
         }
       },
-      "required": ["userId", "brandName", "accentColorHex", "deliveryFee", "createdAt", "updatedAt"]
+      "required": ["brandName", "accentColorHex", "deliveryFee", "createdAt", "updatedAt"]
     },
     "Category": {
       "title": "Category",
       "description": "Grocery product category with emoji icon and optional compressed photo.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated Firebase UID owning this category."
-        },
         "name": {
           "type": "string",
           "description": "Category display name (1-60 chars)."
@@ -66,17 +58,13 @@
           "description": "Server timestamp updated via FieldValue.serverTimestamp()."
         }
       },
-      "required": ["userId", "name", "icon", "createdAt", "updatedAt"]
+      "required": ["name", "icon", "createdAt", "updatedAt"]
     },
     "Product": {
       "title": "Product",
       "description": "Store grocery product with MRP price, discount percentage, category, and optional compressed photo.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated Firebase UID owning this product."
-        },
         "name": {
           "type": "string",
           "description": "Product display name (1-120 chars)."
@@ -108,24 +96,20 @@
           "description": "Server timestamp updated via FieldValue.serverTimestamp()."
         }
       },
-      "required": ["userId", "name", "category", "price", "discount", "createdAt", "updatedAt"]
+      "required": ["name", "category", "price", "discount", "createdAt", "updatedAt"]
     },
     "CustomerAccount": {
       "title": "CustomerAccount",
       "description": "Customer account keyed by 10-digit mobile number with salted PBKDF2 password hash, saved delivery address, and persisted shopping cart.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated Firebase UID owning this store namespace."
-        },
         "mobile": {
           "type": "string",
           "description": "10-digit customer mobile number."
         },
         "displayName": {
           "type": "string",
-          "description": "Optional customer display name (<= 80 chars)."
+          "description": "Customer full name (1-80 chars)."
         },
         "passwordSalt": {
           "type": "string",
@@ -174,17 +158,13 @@
           "description": "Server timestamp updated via FieldValue.serverTimestamp()."
         }
       },
-      "required": ["userId", "mobile", "passwordSalt", "passwordHash", "createdAt", "updatedAt"]
+      "required": ["mobile", "displayName", "passwordSalt", "passwordHash", "createdAt", "updatedAt"]
     },
     "Order": {
       "title": "Order",
       "description": "Customer Cash on Delivery grocery order synced in real time with the Admin Control Studio.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Authenticated Firebase UID owning this store namespace."
-        },
         "customerMobile": {
           "type": "string",
           "description": "10-digit mobile number of the customer account that placed the order."
@@ -246,7 +226,6 @@
         }
       },
       "required": [
-        "userId",
         "customerMobile",
         "customerName",
         "customerPhone",
@@ -265,25 +244,25 @@
     }
   },
   "firestore": {
-    "/users/{userId}/store_settings/{settingId}": {
+    "/store_settings/{settingId}": {
       "schema": { "$ref": "#/entities/StoreSettings" },
-      "description": "Per-user storefront branding and delivery charge configuration."
+      "description": "Shared GSP Mart storefront branding and delivery charge configuration."
     },
-    "/users/{userId}/categories/{categoryId}": {
+    "/categories/{categoryId}": {
       "schema": { "$ref": "#/entities/Category" },
-      "description": "Per-user grocery store categories."
+      "description": "Shared GSP Mart grocery store categories synced live across devices."
     },
-    "/users/{userId}/products/{productId}": {
+    "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "Per-user grocery store product catalog."
+      "description": "Shared GSP Mart grocery product catalog synced live across devices."
     },
-    "/users/{userId}/customer_accounts/{mobile}": {
+    "/customer_accounts/{mobile}": {
       "schema": { "$ref": "#/entities/CustomerAccount" },
       "description": "Customer mobile-and-password accounts with saved addresses and carts."
     },
-    "/users/{userId}/orders/{orderId}": {
+    "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Live customer orders managed in the Admin Control Studio."
+      "description": "Live customer orders synced in real time with the Admin Control Studio."
     }
   }
 }

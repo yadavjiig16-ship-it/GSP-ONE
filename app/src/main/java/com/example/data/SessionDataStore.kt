@@ -16,20 +16,20 @@ private val Context.gspMartDataStore: DataStore<Preferences> by preferencesDataS
 class SessionDataStore(context: Context) {
     private val dataStore = context.applicationContext.gspMartDataStore
 
-    private fun keyForUid(uid: String) = stringPreferencesKey("active_customer_mobile_$uid")
+    private val activeMobileKey = stringPreferencesKey("active_customer_mobile")
 
-    fun observeActiveMobile(uid: String): Flow<String?> =
-        dataStore.data.map { prefs -> prefs[keyForUid(uid)]?.takeIf { it.isNotBlank() } }
+    fun observeActiveMobile(): Flow<String?> =
+        dataStore.data.map { prefs -> prefs[activeMobileKey]?.takeIf { it.isNotBlank() } }
 
-    suspend fun saveActiveMobile(uid: String, mobile: String) {
+    suspend fun saveActiveMobile(mobile: String) {
         dataStore.edit { prefs ->
-            prefs[keyForUid(uid)] = mobile
+            prefs[activeMobileKey] = mobile
         }
     }
 
-    suspend fun clearActiveMobile(uid: String) {
+    suspend fun clearActiveMobile() {
         dataStore.edit { prefs ->
-            prefs.remove(keyForUid(uid))
+            prefs.remove(activeMobileKey)
         }
     }
 }

@@ -120,7 +120,6 @@ fun StorefrontScaffold(
     onOpenSupportDialog: () -> Unit,
     onOpenAdminLogin: () -> Unit,
     onLogoutCustomer: () -> Unit,
-    onDisconnectCloud: () -> Unit,
 ) {
     val totalCartCount = cartItems.sumOf { it.quantity }
     val categories = (categoriesState as? UiState.Success)?.data.orEmpty()
@@ -290,8 +289,7 @@ fun StorefrontScaffold(
                     customerOrders = customerOrders,
                     onEditAddress = onOpenAddressDialog,
                     onOpenSupport = onOpenSupportDialog,
-                    onLogoutCustomer = onLogoutCustomer,
-                    onDisconnectCloud = onDisconnectCloud
+                    onLogoutCustomer = onLogoutCustomer
                 )
             }
         }

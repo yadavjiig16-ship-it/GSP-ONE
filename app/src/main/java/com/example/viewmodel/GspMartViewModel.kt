@@ -69,7 +69,6 @@ data class StorefrontUiState(
 class GspMartViewModel(
     private val repository: GspMartRepository,
     private val sessionStore: SessionDataStore,
-    private val currentUserId: String,
 ) : ViewModel() {
 
     private val _authUiState = MutableStateFlow(CustomerAuthUiState())
@@ -80,18 +79,18 @@ class GspMartViewModel(
 
     private val _optimisticCart = MutableStateFlow<Map<String, Int>?>(null)
 
-    val storeSettings: StateFlow<StoreSettings> = repository.observeStoreSettings(currentUserId)
+    val storeSettings: StateFlow<StoreSettings> = repository.observeStoreSettings()
         .catch { error ->
             unwrapOrRethrow(error, "Error observing store settings")
-            emit(StoreSettings(userId = currentUserId))
+            emit(StoreSettings())
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = StoreSettings(userId = currentUserId)
+            initialValue = StoreSettings()
         )
 
-    val categoriesState: StateFlow<UiState<List<Category>>> = repository.observeCategories(currentUserId)
+    val categoriesState: StateFlow<UiState<List<Category>>> = repository.observeCategories()
         .map<List<Category>, UiState<List<Category>>> { UiState.Success(it) }
         .catch { error ->
             val msg = unwrapOrRethrow(error, "Error observing categories")
@@ -103,7 +102,7 @@ class GspMartViewModel(
             initialValue = UiState.Loading
         )
 
-    val productsState: StateFlow<UiState<List<Product>>> = repository.observeProducts(currentUserId)
+    val productsState: StateFlow<UiState<List<Product>>> = repository.observeProducts()
         .map<List<Product>, UiState<List<Product>>> { UiState.Success(it) }
         .catch { error ->
             val msg = unwrapOrRethrow(error, "Error observing products")
@@ -115,7 +114,7 @@ class GspMartViewModel(
             initialValue = UiState.Loading
         )
 
-    val ordersState: StateFlow<UiState<List<Order>>> = repository.observeOrders(currentUserId)
+    val ordersState: StateFlow<UiState<List<Order>>> = repository.observeOrders()
         .map<List<Order>, UiState<List<Order>>> { UiState.Success(it) }
         .catch { error ->
             val msg = unwrapOrRethrow(error, "Error observing orders")
@@ -133,7 +132,7 @@ class GspMartViewModel(
             if (mobile.isNullOrBlank()) {
                 flowOf(null)
             } else {
-                repository.observeCustomerAccount(currentUserId, mobile)
+                repository.observeCustomerAccount(mobile)
                     .catch { error ->
                         unwrapOrRethrow(error, "Error observing customer account")
                         emit(null)
@@ -179,10 +178,10 @@ class GspMartViewModel(
 
     init {
         viewModelScope.launch {
-            repository.ensureInitialCatalogSeeded(currentUserId)
+            repository.ensureInitialCatalogSeeded()
         }
         viewModelScope.launch {
-            sessionStore.observeActiveMobile(currentUserId).collect { savedMobile ->
+            sessionStore.observeActiveMobile().collect { savedMobile ->
                 _authUiState.update { state ->
                     state.copy(
                         isCheckingSession = false,
@@ -237,15 +236,14 @@ class GspMartViewModel(
         viewModelScope.launch {
             _authUiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             val result = repository.signUpCustomerAccount(
-                userId = currentUserId,
                 mobile = cleanMobile,
-                displayName = displayName,
+                displayName = cleanName,
                 password = password
             )
             result.fold(
                 onSuccess = {
                     _optimisticCart.value = null
-                    sessionStore.saveActiveMobile(currentUserId, cleanMobile)
+                    sessionStore.saveActiveMobile(cleanMobile)
                     _authUiState.update {
                         it.copy(
                             isSubmitting = false,
@@ -281,14 +279,13 @@ class GspMartViewModel(
         viewModelScope.launch {
             _authUiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             val result = repository.loginCustomerAccount(
-                userId = currentUserId,
                 mobile = cleanMobile,
                 password = password
             )
             result.fold(
                 onSuccess = {
                     _optimisticCart.value = null
-                    sessionStore.saveActiveMobile(currentUserId, cleanMobile)
+                    sessionStore.saveActiveMobile(cleanMobile)
                     _authUiState.update {
                         it.copy(
                             isSubmitting = false,
@@ -312,7 +309,7 @@ class GspMartViewModel(
 
     fun logoutCustomer() {
         viewModelScope.launch {
-            sessionStore.clearActiveMobile(currentUserId)
+            sessionStore.clearActiveMobile()
             _optimisticCart.value = null
             _uiState.value = StorefrontUiState()
             _authUiState.update {
@@ -362,7 +359,7 @@ class GspMartViewModel(
         viewModelScope.launch {
             val ids = newMap.keys.toList()
             val qtys = newMap.values.map { it.toLong() }
-            val result = repository.syncCustomerCart(currentUserId, mobile, ids, qtys)
+            val result = repository.syncCustomerCart(mobile, ids, qtys)
             if (result.isSuccess) {
                 _optimisticCart.value = null
             }
@@ -414,7 +411,7 @@ class GspMartViewModel(
     fun saveDeliveryAddress(address: DeliveryAddress) {
         val mobile = _authUiState.value.activeMobile ?: return
         viewModelScope.launch {
-            repository.saveCustomerAddress(currentUserId, mobile, address)
+            repository.saveCustomerAddress(mobile, address)
             _uiState.update { it.copy(isAddressDialogOpen = false) }
         }
     }
@@ -449,7 +446,6 @@ class GspMartViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isPlacingOrder = true, orderFeedbackMessage = null) }
             val result = repository.placeOrder(
-                userId = currentUserId,
                 customerMobile = mobile,
                 address = address,
                 cartItems = items,
@@ -523,7 +519,7 @@ class GspMartViewModel(
     fun updateStoreSettings(brandName: String, accentColorHex: String, deliveryFee: Long) {
         viewModelScope.launch {
             _uiState.update { it.copy(isStudioBusy = true) }
-            val result = repository.updateStoreSettings(currentUserId, brandName, accentColorHex, deliveryFee)
+            val result = repository.updateStoreSettings(brandName, accentColorHex, deliveryFee)
             _uiState.update {
                 it.copy(
                     isStudioBusy = false,
@@ -539,7 +535,7 @@ class GspMartViewModel(
     fun addProduct(name: String, category: String, price: Long, discount: Long, imageBase64: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isStudioBusy = true) }
-            val result = repository.addProduct(currentUserId, name, category, price, discount, imageBase64)
+            val result = repository.addProduct(name, category, price, discount, imageBase64)
             _uiState.update {
                 it.copy(
                     isStudioBusy = false,
@@ -554,7 +550,7 @@ class GspMartViewModel(
 
     fun updateProductPrice(productId: String, newPrice: Long) {
         viewModelScope.launch {
-            val result = repository.updateProductPrice(currentUserId, productId, newPrice)
+            val result = repository.updateProductPrice(productId, newPrice)
             _uiState.update {
                 it.copy(
                     studioFeedbackMessage = result.fold(
@@ -568,7 +564,7 @@ class GspMartViewModel(
 
     fun deleteProduct(productId: String) {
         viewModelScope.launch {
-            val result = repository.deleteProduct(currentUserId, productId)
+            val result = repository.deleteProduct(productId)
             _uiState.update {
                 it.copy(
                     studioFeedbackMessage = result.fold(
@@ -583,7 +579,7 @@ class GspMartViewModel(
     fun addCategory(name: String, icon: String, imageBase64: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isStudioBusy = true) }
-            val result = repository.addCategory(currentUserId, name, icon, imageBase64)
+            val result = repository.addCategory(name, icon, imageBase64)
             _uiState.update {
                 it.copy(
                     isStudioBusy = false,
@@ -598,7 +594,7 @@ class GspMartViewModel(
 
     fun deleteCategory(categoryId: String) {
         viewModelScope.launch {
-            val result = repository.deleteCategory(currentUserId, categoryId)
+            val result = repository.deleteCategory(categoryId)
             _uiState.update {
                 it.copy(
                     studioFeedbackMessage = result.fold(
@@ -612,12 +608,12 @@ class GspMartViewModel(
 
     fun updateOrderStatus(orderId: String, status: OrderStatus) {
         viewModelScope.launch {
-            val result = repository.updateOrderStatus(currentUserId, orderId, status)
+            val result = repository.updateOrderStatus(orderId, status)
             _uiState.update {
                 it.copy(
                     studioFeedbackMessage = result.fold(
                         onSuccess = { "Order #$orderId marked as ${status.label}." },
-                        onFailure = { e -> e.localizedMessage ?: "Status update restricted for this order." }
+                        onFailure = { e -> e.localizedMessage ?: "Status update failed." }
                     )
                 )
             }
@@ -626,7 +622,7 @@ class GspMartViewModel(
 
     fun deleteOrder(orderId: String) {
         viewModelScope.launch {
-            val result = repository.deleteOrder(currentUserId, orderId)
+            val result = repository.deleteOrder(orderId)
             _uiState.update {
                 it.copy(
                     studioFeedbackMessage = result.fold(
